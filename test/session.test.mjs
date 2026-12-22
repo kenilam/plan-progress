@@ -215,7 +215,7 @@ test('the bar is full only when every task is done', () => {
   save('- [x] a\n- [x] b\n- [ ] c\n');
   assert.equal(statusline(), '█████████░ +1 add,  2 of 3 tasks so far');
   save('- [x] a\n- [x] b\n- [x] c\n');
-  assert.equal(statusline(), '██████████ +1 add,  3 of 3 tasks done');
+  assert.equal(statusline(), '██████████ +1 add,  3 of 3 tasks done ✓');
 });
 
 test('a task that waits on someone else is counted but not timed', () => {
