@@ -1,6 +1,9 @@
 {
   "name": "plan-progress",
-  "owner": { "name": "Keni Lam" },
+  "description": "The plan-progress plugin: a status line row for how far a session is through its plan.",
+  "owner": {
+    "name": "Keni Lam"
+  },
   "plugins": [
     {
       "name": "plan-progress",

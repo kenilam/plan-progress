@@ -11,7 +11,7 @@ The bar is drawn against the plan as it stood when work started. Steps added lat
 ## Install
 
 ```
-claude plugin marketplace add <owner>/plan-progress
+claude plugin marketplace add kenilam/plan-progress
 claude plugin install plan-progress@plan-progress
 ```
 
