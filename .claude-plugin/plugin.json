@@ -12,5 +12,6 @@
     "statusline",
     "tasks",
     "estimate"
-  ]
+  ],
+  "types": "./types/index.d.ts"
 }

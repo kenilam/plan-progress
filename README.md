@@ -6,7 +6,9 @@ A Claude Code plugin that adds one row to the status line: how many steps of the
 ██████░░░░ +2 add,  6 of 12 tasks so far · 20 to 45 min left · done by 14:30 to 14:55
 ```
 
-The bar is drawn against the plan as it stood when work started. Steps added later show as `+2 add,` after it, so a growing plan doesn't move the bar backwards. Clicking the row opens the list of steps, in terminals that support links.
+The bar is drawn against the plan as it stood when work started. Steps added later show as `+2 add,` after it, so a growing plan doesn't move the bar backwards.
+
+Where Claude Code loads the plugin's hooks module, the row sits right above the prompt instead, and the status line stays blank so it shows once. Click the row to open the task list: a tick marks each finished task, Enter on a task opens the plan file at that task's line (with `code -g`, or the file alone where that isn't available), and Esc returns to the prompt. Elsewhere the row is in the status line, and clicking it opens the list of steps as a file in terminals that support links.
 
 ## Install
 
