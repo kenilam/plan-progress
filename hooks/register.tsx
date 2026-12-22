@@ -51,6 +51,17 @@ const drill = async ($: EngineInterface, plan: string, task: Task) => {
   }
 }
 
+const show = ($: EngineInterface) =>
+  $.ui
+    .open({
+      id: PANE,
+      title: 'Tasks',
+      focus: true,
+      closeOnEscape: true,
+      placement: 'full',
+    })
+    .catch(() => null)
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -80,17 +91,25 @@ export const register: Register = on => {
 
   on('command.run', { command: 'plan-tasks' }, async $ => {
     await refresh($)
-    const opened = await $.ui
-      .open({
-        id: PANE,
-        title: 'Tasks',
-        focus: true,
-        closeOnEscape: true,
-        placement: 'full',
-      })
-      .catch(() => null)
+    const opened = await show($)
 
-    return { text: opened?.isPlaced ? 'Task list opened.' : 'The task list could not open here.' }
+    return {
+      text: opened?.isPlaced ? 'Task list opened.' : 'The task list could not open here.',
+    }
+  })
+
+  on('ui.key', { component: 'Prompt', key: 'down' }, async ($, e, next) => {
+    const { text } = await $.prompt.read()
+    const now = await read($, progress)
+    const isOurs = text === '' && !e.ctrl && !e.shift && !e.meta && now !== null
+
+    if (!isOurs || now.tasks.length === 0) {
+      return next(e)
+    }
+
+    void show($)
+
+    return {}
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
