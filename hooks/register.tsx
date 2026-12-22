@@ -13,10 +13,10 @@ const PLAN_TOOLS = ['Write', 'Edit', 'MultiEdit', 'TaskCreate', 'TaskUpdate', 'T
 const ROW = /\d+ of \d+ tasks/
 const BAR_END = '\u001b[22;39m'
 const BAR_START = '\u001b[32m'
-const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
-const SPINNER = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /
+const FRAMES = '◐◓◑◒'
+const SPINNER = /[◐◓◑◒] /
 const PREFIX = /^\((?:failed|waiting)\)\s*/i
-const TICK = 120
+const TICK = 180
 const INVERSE = '\u001b[7m'
 const UPRIGHT = '\u001b[27m'
 const LEAVES = ['escape', 'up']
@@ -93,13 +93,13 @@ const mark = (task: Task, running: string | null) => {
   }
 
   if (task.isWaiting) {
-    return '◷'
+    return '◌'
   }
 
-  return running ?? '□'
+  return running ?? '○'
 }
 
-const COLOURS = { '✓': 'success', '✗': 'error', '◷': 'warning', '□': 'inactive' } as const
+const COLOURS = { '✓': 'success', '✗': 'error', '◌': 'warning', '○': 'inactive' } as const
 
 const turning: { timer: { cancel: () => void } | null } = { timer: null }
 
@@ -233,7 +233,7 @@ export const register: Register = on => {
     )
     const first = Math.max(open, 0)
     const plan = now?.plan ?? ''
-    const running = turning.timer ? FRAMES[(await read($, frame)) % FRAMES.length] ?? '▸' : '▸'
+    const running = turning.timer ? FRAMES[(await read($, frame)) % FRAMES.length] ?? '◐' : '◐'
 
     return (
       <Box flexDirection="column">

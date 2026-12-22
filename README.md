@@ -8,7 +8,7 @@ A Claude Code plugin that adds one row to the status line: how many steps of the
 
 The bar is drawn against the plan as it stood when work started. Steps added later show as `+2 add,` after it, so a growing plan doesn't move the bar backwards.
 
-Clicking the row opens the plan file, in terminals that support links. Where Claude Code loads the plugin's hooks module, Down on an empty prompt lights the row, and Enter then opens the task list over the whole window, as `/plan-tasks` does at any time: each task carries its state (a green tick when finished, a red cross when failed, a clock when waiting, a spinner on the one being worked on), Up and Down move, Enter opens the plan file at that task's line (with `code -g`, or the file alone where that isn't available), and Esc returns to the prompt.
+Clicking the row opens the plan file, in terminals that support links. Where Claude Code loads the plugin's hooks module, Down on an empty prompt lights the row, and Enter then opens the task list over the whole window, as `/plan-tasks` does at any time: each task carries its state (a green tick when finished, a red cross when failed, a dotted circle when waiting, a turning half circle on the one being worked on, an empty circle when not started), Up and Down move, Enter opens the plan file at that task's line (with `code -g`, or the file alone where that isn't available), and Esc returns to the prompt.
 
 ## Install
 

@@ -7,8 +7,8 @@ const MINUTE = 60_000;
 const GREEN = '\u001b[32m';
 const DIM = '\u001b[2m';
 const RED = '\u001b[31m';
-const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
-const FRAME = 120;
+const FRAMES = '◐◓◑◒';
+const FRAME = 180;
 const PLAIN = '\u001b[22;39m';
 
 const read = (path) => {

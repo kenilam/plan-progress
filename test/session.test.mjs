@@ -81,7 +81,7 @@ const session = () => {
         encoding: 'utf8',
       })
         .replace(/\u001b\]8;;[^\u001b]*\u001b\\|\u001b\[[\d;]*m/g, '')
-        .replace(/^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /, '')
+        .replace(/^[◐◓◑◒] /, '')
         .trim(),
     setup: () => run('setup.mjs', {}, [data]),
   };
@@ -429,7 +429,7 @@ test('the row starts with a spinner while Claude works', () => {
       input: JSON.stringify({ session_id: 'one' }),
       encoding: 'utf8',
     }).replace(/\u001b\]8;;[^\u001b]*\u001b\\|\u001b\[[\d;]*m/g, '');
-  assert.match(row(), /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] ░/);
+  assert.match(row(), /^[◐◓◑◒] ░/);
   hook('Stop');
   assert.match(row(), /^░/);
 });
