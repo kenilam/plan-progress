@@ -1,0 +1,209 @@
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { boxes, count, usable } from './count.mjs';
+import { estimate } from './estimate.mjs';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const data = process.env.CLAUDE_PLUGIN_DATA;
+const event = JSON.parse(readFileSync(0, 'utf8'));
+const sessions = join(data, 'sessions');
+const paths = {
+  state: join(sessions, `${event.session_id}.json`),
+  list: join(sessions, `${event.session_id}.md`),
+  history: join(data, 'history.json'),
+  plans: join(data, 'plans.json'),
+};
+
+const read = (path, fallback) => {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return fallback;
+  }
+};
+
+const write = (path, value) => writeFileSync(path, JSON.stringify(value));
+
+const worked = (state, now) =>
+  state.workMs + (state.workingSince ? now - state.workingSince : 0);
+
+const timed = (state, tasks, now) => {
+  const work = worked(state, now);
+  if (state.mark === null) {
+    return tasks.first === null ? state : { ...state, mark: work };
+  }
+  const finished = tasks.done - state.done;
+  if (finished <= 0) {
+    return state;
+  }
+  const each = (work - state.mark) / finished;
+  return {
+    ...state,
+    mark: work,
+    durations: [...state.durations, ...Array(finished).fill(each)],
+  };
+};
+
+const counted = (state, tasks, now) => {
+  const next = { ...timed(state, tasks, now), ...tasks };
+  const history = read(paths.history, {});
+  if (next.total > 0 && next.done === next.total) {
+    history[event.session_id] = {
+      first: next.first ?? next.total,
+      final: next.total,
+    };
+    write(paths.history, history);
+  }
+  const { low, high } = estimate({ ...next, history }) ?? {};
+  return { ...next, low, high };
+};
+
+const fromTasks = (state, now) => {
+  const call = {
+    id: event.tool_use_id,
+    name: event.tool_name,
+    input: event.tool_input,
+    response: event.tool_response,
+  };
+  const seen = usable(call) ? [...state.seen, call] : state.seen;
+  const { ahead, items, ...tasks } = count({
+    transcript: event.transcript_path,
+    seen,
+  });
+  const lines = items.map(
+    ({ done, subject }) => `- [${done ? 'x' : ' '}] ${subject}`,
+  );
+  writeFileSync(paths.list, `${lines.join('\n')}\n`);
+  return {
+    ...counted(state, tasks, now),
+    seen: ahead,
+    source: 'tasks',
+    plan: paths.list,
+  };
+};
+
+const fromFile = (state, now) => {
+  if (state.source === 'tasks') {
+    return state;
+  }
+  const { total, done } = boxes(state.plan);
+  const first = state.first ?? (done > 0 ? state.total || total : null);
+  return counted(state, { total, done, first }, now);
+};
+
+const MARKER = /^<!-- plan-progress -->\s*$/m;
+const ENOUGH_SESSIONS = 2;
+
+const marked = (path) => {
+  try {
+    return MARKER.test(readFileSync(path, 'utf8'));
+  } catch {
+    return false;
+  }
+};
+
+const tied = (state, path) => {
+  if (state.note || path === state.plan || !path?.endsWith('.md')) {
+    return state;
+  }
+  return marked(path)
+    ? { ...state, note: { path, start: boxes(path).done } }
+    : state;
+};
+
+const middle = (values) => [...values].sort((a, b) => a - b)[values.length >> 1];
+
+const noted = (state) => {
+  if (!state.note) {
+    return state;
+  }
+  const { path, start } = state.note;
+  const { total, done } = boxes(path);
+  const plans = read(paths.plans, {});
+  const { [event.session_id]: current, ...earlier } = plans[path] ?? {};
+  plans[path] = { ...earlier, [event.session_id]: done - start };
+  write(paths.plans, plans);
+  const paces = Object.values(earlier).filter((ticked) => ticked > 0);
+  const sessions =
+    paces.length < ENOUGH_SESSIONS
+      ? undefined
+      : Math.ceil((total - done) / middle(paces));
+  return { ...state, note: { path, start, total, done, sessions } };
+};
+
+const touched = (state, now) => {
+  const path = event.tool_input?.file_path;
+  const next = noted(tied(state, path));
+  if (path !== next.plan) {
+    return next;
+  }
+  const ignore = join(dirname(next.plan), '.gitignore');
+  if (!existsSync(ignore)) {
+    writeFileSync(ignore, '*\n');
+  }
+  return fromFile(next, now);
+};
+
+const TOOLS = {
+  TaskCreate: fromTasks,
+  TaskUpdate: fromTasks,
+  TodoWrite: fromTasks,
+  Read: touched,
+  Write: touched,
+  Edit: touched,
+  MultiEdit: touched,
+};
+
+const load = (state) => {
+  copyFileSync(
+    join(root, 'scripts', 'statusline.mjs'),
+    join(data, 'statusline.mjs'),
+  );
+  const skill = readFileSync(
+    join(root, 'skills', 'plan-progress', 'SKILL.md'),
+    'utf8',
+  );
+  console.log(skill.replace(/^---\n[\s\S]*?\n---\n/, '').trim());
+  const plan =
+    state.plan ?? join(event.cwd, '.plan-progress', `${event.session_id}.md`);
+  console.log(`\nThis session's plan file: ${plan}`);
+  return { ...state, plan };
+};
+
+const stop = (state, now) => ({
+  ...noted(fromFile(state, now)),
+  workMs: worked(state, now),
+  workingSince: null,
+});
+
+const EVENTS = {
+  SessionStart: load,
+  UserPromptSubmit: (state, now) => ({ ...state, workingSince: now }),
+  Stop: stop,
+  StopFailure: stop,
+  Interrupt: stop,
+  PostToolUse: (state, now) => TOOLS[event.tool_name](state, now),
+};
+
+mkdirSync(sessions, { recursive: true });
+
+const state = read(paths.state, {
+  done: 0,
+  total: 0,
+  first: null,
+  workMs: 0,
+  workingSince: null,
+  mark: null,
+  durations: [],
+  seen: [],
+});
+const next = EVENTS[event.hook_event_name](state, Date.now());
+
+write(paths.state, { ...next, working: next.workingSince !== null });

@@ -1,0 +1,291 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { estimate } from '../scripts/estimate.mjs';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const MINUTE = 60_000;
+
+const session = () => {
+  const data = mkdtempSync(join(tmpdir(), 'plan-progress-'));
+  const transcript = join(data, 'transcript.jsonl');
+  writeFileSync(transcript, '');
+  const run = (script, input, args = []) =>
+    execFileSync('node', [join(root, 'scripts', script), ...args], {
+      input: JSON.stringify(input),
+      env: { ...process.env, CLAUDE_PLUGIN_DATA: data, CLAUDE_CONFIG_DIR: data },
+      encoding: 'utf8',
+    });
+  const hook = (name, fields = {}) =>
+    run('hook.mjs', {
+      session_id: 'one',
+      transcript_path: transcript,
+      cwd: data,
+      hook_event_name: name,
+      ...fields,
+    });
+  let calls = 0;
+  const tool = (name, input, response, { written = true } = {}) => {
+    const id = `call-${(calls += 1)}`;
+    if (written) {
+      appendFileSync(
+        transcript,
+        [
+          { message: { content: [{ type: 'tool_use', id, name, input }] } },
+          {
+            message: { content: [{ type: 'tool_result', tool_use_id: id }] },
+            toolUseResult: response,
+          },
+        ]
+          .map((entry) => `${JSON.stringify(entry)}\n`)
+          .join(''),
+      );
+    }
+    return hook('PostToolUse', {
+      tool_use_id: id,
+      tool_name: name,
+      tool_input: input,
+      tool_response: response,
+    });
+  };
+  return {
+    data,
+    hook,
+    tool,
+    create: (id, options) =>
+      tool(
+        'TaskCreate',
+        { subject: `task ${id}` },
+        { task: { id, subject: `task ${id}` } },
+        options,
+      ),
+    update: (taskId, status, options) =>
+      tool('TaskUpdate', { taskId, status }, { success: true }, options),
+    list: join(data, 'sessions', 'one.md'),
+    plan: join(data, '.plan-progress', 'one.md'),
+    state: () => JSON.parse(readFileSync(join(data, 'sessions', 'one.json'))),
+    line: () => run('statusline.mjs', { session_id: 'one' }).trim(),
+    statusline: () =>
+      execFileSync('node', [join(data, 'statusline.mjs')], {
+        input: JSON.stringify({ session_id: 'one' }),
+        encoding: 'utf8',
+      })
+        .replace(/\u001b\]8;;[^\u001b]*\u001b\\/g, '')
+        .trim(),
+    setup: () => run('setup.mjs', {}, [data]),
+  };
+};
+
+test('counts tasks, a deleted one and ones added after the start', () => {
+  const { hook, create, update, state, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  assert.equal(statusline(), '');
+  ['1', '2', '3', '4'].forEach((id) => create(id));
+  update('1', 'in_progress');
+  update('1', 'completed');
+  update('4', 'deleted');
+  create('5');
+  create('6');
+  assert.deepEqual(
+    (({ done, total, first }) => ({ done, total, first }))(state()),
+    { done: 1, total: 5, first: 4 },
+  );
+  assert.equal(statusline(), '███░░░░░░░ +1  1 of 5 so far');
+});
+
+test('the row links to a file that lists the tasks', () => {
+  const { data, hook, create, update, list } = session();
+  hook('SessionStart', { source: 'startup' });
+  create('1');
+  create('2');
+  update('1', 'completed');
+  assert.equal(readFileSync(list, 'utf8'), '- [x] task 1\n- [ ] task 2\n');
+  const row = execFileSync('node', [join(data, 'statusline.mjs')], {
+    input: JSON.stringify({ session_id: 'one' }),
+    encoding: 'utf8',
+  });
+  assert.match(row, /file:\/\/\S*\/sessions\/one\.md/);
+});
+
+test('without task tools, the plan file is counted', () => {
+  const { hook, tool, plan, state, statusline } = session();
+  const printed = hook('SessionStart', { source: 'startup' });
+  assert.ok(printed.includes(`This session's plan file: ${plan}`));
+  mkdirSync(dirname(plan));
+  const save = (text) => {
+    writeFileSync(plan, text);
+    return tool('Write', { file_path: plan }, {});
+  };
+  save('# Plan\n\n- [ ] a\n- [ ] b\n- [ ] c\n- [ ] d\n');
+  assert.equal(statusline(), '░░░░░░░░░░  0 of 4 so far');
+  assert.equal(readFileSync(join(dirname(plan), '.gitignore'), 'utf8'), '*\n');
+  save('- [x] a\n- [ ] b\n- [ ] c\n- [ ] d\n- [ ] e\n');
+  assert.equal(statusline(), '███░░░░░░░ +1  1 of 5 so far');
+  tool('Write', { file_path: '/elsewhere/notes.md' }, {});
+  assert.equal(state().total, 5);
+  writeFileSync(plan, '- [x] a\n- [x] b\n- [ ] c\n- [ ] d\n- [ ] e\n');
+  hook('Stop');
+  assert.equal(state().done, 2);
+});
+
+test('a marked note is counted as the plan across sessions', () => {
+  const first = session();
+  const note = join(first.data, 'handoff.md');
+  const save = (ticked) =>
+    writeFileSync(
+      note,
+      `# Plan\n\n<!-- plan-progress -->\n\n${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        .map((step) => `- [${step < ticked ? 'x' : ' '}] step ${step}`)
+        .join('\n')}\n`,
+    );
+  const work = (id, from, to) => {
+    const hook = (name, fields = {}) =>
+      execFileSync('node', [join(root, 'scripts', 'hook.mjs')], {
+        input: JSON.stringify({
+          session_id: id,
+          cwd: first.data,
+          hook_event_name: name,
+          ...fields,
+        }),
+        env: { ...process.env, CLAUDE_PLUGIN_DATA: first.data },
+        encoding: 'utf8',
+      });
+    save(from);
+    hook('SessionStart', { source: 'startup' });
+    hook('PostToolUse', { tool_name: 'Read', tool_input: { file_path: note } });
+    save(to);
+    hook('PostToolUse', { tool_name: 'Edit', tool_input: { file_path: note } });
+    return execFileSync('node', [join(first.data, 'statusline.mjs')], {
+      input: JSON.stringify({ session_id: id }),
+      encoding: 'utf8',
+    })
+      .replace(/\u001b\]8;;[^\u001b]*\u001b\\/g, '')
+      .trim();
+  };
+  assert.equal(work('a', 0, 2), 'plan 2 of 10');
+  assert.equal(work('b', 2, 4), 'plan 4 of 10');
+  assert.equal(work('c', 4, 5), 'plan 5 of 10, about 3 sessions left');
+  first.hook('SessionStart', { source: 'startup' });
+  first.tool('Read', { file_path: join(root, 'README.md') }, {});
+  assert.equal(first.state().note, undefined);
+});
+
+test('counts calls the transcript has not written yet', () => {
+  const { hook, create, update, state } = session();
+  hook('SessionStart', { source: 'startup' });
+  create('1');
+  create('2', { written: false });
+  update('1', 'completed', { written: false });
+  assert.equal(state().total, 2);
+  assert.equal(state().done, 1);
+});
+
+test('a TodoWrite list is counted whole', () => {
+  const { hook, tool, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  tool('TodoWrite', {
+    todos: [
+      { content: 'a', status: 'completed' },
+      { content: 'b', status: 'in_progress' },
+    ],
+  });
+  assert.equal(statusline(), '█████░░░░░  1 of 2 so far');
+});
+
+test('session start prints the rule', () => {
+  const { hook } = session();
+  const printed = hook('SessionStart', { source: 'startup' });
+  assert.match(printed, /^# Plan progress/);
+  assert.match(printed, /write every step you expect into the plan/);
+});
+
+test('time waiting for the user is not counted', async () => {
+  const { hook, create, update, state } = session();
+  hook('SessionStart', { source: 'startup' });
+  hook('UserPromptSubmit');
+  create('1');
+  update('1', 'in_progress');
+  hook('Stop');
+  const { workMs } = state();
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.equal(state().working, false);
+  hook('UserPromptSubmit');
+  update('1', 'completed');
+  assert.equal(state().working, true);
+  assert.ok(state().workMs === workMs);
+  assert.ok(state().mark - workMs < 350);
+});
+
+test('no estimate before three tasks are done, then a range', () => {
+  const plan = { total: 8, first: 8, history: {} };
+  assert.equal(
+    estimate({ ...plan, done: 2, durations: [10 * MINUTE, 12 * MINUTE] }),
+    null,
+  );
+  const three = estimate({
+    ...plan,
+    done: 3,
+    durations: [8, 10, 12].map((minutes) => minutes * MINUTE),
+  });
+  assert.ok(three.low < 50 * MINUTE && three.high > 50 * MINUTE);
+  const six = estimate({
+    ...plan,
+    total: 11,
+    first: 11,
+    done: 6,
+    durations: [8, 10, 12, 8, 10, 12].map((minutes) => minutes * MINUTE),
+  });
+  assert.ok(six.high - six.low < three.high - three.low);
+});
+
+test('past sessions that grew stretch only the upper end', () => {
+  const now = {
+    total: 8,
+    first: 8,
+    done: 3,
+    durations: [8, 10, 12].map((minutes) => minutes * MINUTE),
+  };
+  const grew = { first: 8, final: 12 };
+  const plain = estimate({ ...now, history: {} });
+  const stretched = estimate({ ...now, history: { a: grew, b: grew, c: grew } });
+  assert.equal(stretched.low, plain.low);
+  assert.ok(stretched.high > plain.high);
+});
+
+test('setup keeps an existing status line and can run twice', () => {
+  const { data, hook, create, setup } = session();
+  hook('SessionStart', { source: 'startup' });
+  create('1');
+  const settings = join(data, 'settings.json');
+  writeFileSync(
+    settings,
+    JSON.stringify({ model: 'x', statusLine: { type: 'command', command: 'echo theirs', padding: 1 } }),
+  );
+  setup();
+  setup();
+  const { model, statusLine } = JSON.parse(readFileSync(settings));
+  assert.equal(model, 'x');
+  assert.equal(statusLine.padding, 1);
+  const shown = execFileSync('sh', ['-c', statusLine.command], {
+    input: JSON.stringify({ session_id: 'one' }),
+    encoding: 'utf8',
+  });
+  assert.match(shown, /^theirs\n.*░░░░░░░░░░  0 of 1 so far/);
+  writeFileSync(join(data, 'statusline.mjs'), '');
+  execFileSync('rm', [join(data, 'statusline.mjs')]);
+  const after = execFileSync('sh', ['-c', statusLine.command], {
+    input: '{}',
+    encoding: 'utf8',
+  });
+  assert.equal(after, 'theirs\n');
+});

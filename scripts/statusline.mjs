@@ -1,0 +1,76 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const CELLS = 10;
+const MINUTE = 60_000;
+
+const read = (path) => {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
+const bar = ({ done, total, first }) => {
+  const planned = first ?? total;
+  const filled = Math.round((Math.min(done, planned) / planned) * CELLS);
+  const added = total - planned;
+  const cells = '█'.repeat(filled) + '░'.repeat(CELLS - filled);
+  return added > 0 ? `${cells} +${added}` : cells;
+};
+
+const minutes = (duration) => {
+  const whole = Math.max(1, Math.round(duration / MINUTE));
+  const hours = Math.floor(whole / 60);
+  return hours ? `${hours} h ${whole % 60} min` : `${whole} min`;
+};
+
+const clock = (time) =>
+  new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+const range = (low, high, format) => {
+  const from = format(low);
+  const to = format(high);
+  return from === to ? from : `${from} to ${to}`;
+};
+
+const line = (state) => {
+  const { done, total, low, high, working } = state;
+  if (done >= total) {
+    return `${bar(state)}  ${done} of ${total} done`;
+  }
+  const parts = [`${bar(state)}  ${done} of ${total} so far`];
+  if (high === undefined) {
+    return parts[0];
+  }
+  parts.push(`${range(low, high, minutes)} left`);
+  if (working) {
+    const now = Date.now();
+    parts.push(`done by ${range(now + low, now + high, clock)}`);
+  }
+  return parts.join(' · ');
+};
+
+const linked = (text, path) =>
+  `\u001b]8;;${pathToFileURL(path)}\u001b\\${text}\u001b]8;;\u001b\\`;
+
+const input = read(0);
+const folder = dirname(fileURLToPath(import.meta.url));
+const session = join(folder, 'sessions', `${input?.session_id}`);
+const state = read(`${session}.json`);
+
+const whole = ({ done, total, sessions }) => {
+  const counted = `plan ${done} of ${total}`;
+  return sessions ? `${counted}, about ${sessions} sessions left` : counted;
+};
+
+const rows = [
+  state?.total > 0 ? linked(line(state), state.plan) : null,
+  state?.note?.total > 0 ? linked(whole(state.note), state.note.path) : null,
+].filter(Boolean);
+
+if (rows.length) {
+  console.log(rows.join(' · '));
+}

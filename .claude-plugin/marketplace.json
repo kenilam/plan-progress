@@ -1,0 +1,11 @@
+{
+  "name": "plan-progress",
+  "owner": { "name": "Keni Lam" },
+  "plugins": [
+    {
+      "name": "plan-progress",
+      "source": "./",
+      "description": "Shows in the status line how many of the session's tasks are done and how long the rest should take."
+    }
+  ]
+}

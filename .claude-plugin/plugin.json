@@ -1,0 +1,7 @@
+{
+  "name": "plan-progress",
+  "version": "0.1.0",
+  "description": "Shows in the status line how many of the session's tasks are done and how long the rest should take.",
+  "author": { "name": "Keni Lam" },
+  "keywords": ["progress", "statusline", "tasks", "estimate"]
+}
