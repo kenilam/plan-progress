@@ -89,5 +89,5 @@ if (input?.band && rows.length) {
 }
 
 if (!input?.band && !banded && rows.length) {
-  console.log(text);
+  console.log(text.replace('✓', '\u001b[32m✓\u001b[39m'));
 }
