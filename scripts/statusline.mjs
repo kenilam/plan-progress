@@ -45,7 +45,7 @@ const range = (low, high, format) => {
 const line = (state) => {
   const { done, total, waiting, low, high, working } = state;
   if (done >= total) {
-    return `${bar(state)}  ${done} of ${total} tasks done ✓`;
+    return `✓  ${done} of ${total} tasks done`;
   }
   const parts = [`${bar(state)}  ${done} of ${total} tasks so far`];
   if (waiting > 0) {

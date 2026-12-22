@@ -6,7 +6,7 @@ import type { Progress, Task } from '../types'
 const PANE = 'tasks'
 const DATA = '.claude/plugins/data/plan-progress-plan-progress'
 const BOX = /^\s*[-*] \[([ xX])\] (.*)$/
-const BAR = /^(█*)(░*)(.*?)( ✓)?$/
+const BAR = /^(✓|█*)(░*)(.*)$/
 const LINK = /\u001b\]8;;[^\u001b]*\u001b\\/g
 const PLAN_TOOLS = ['Write', 'Edit', 'MultiEdit', 'TaskCreate', 'TaskUpdate', 'TodoWrite']
 
@@ -88,8 +88,7 @@ export const register: Register = on => {
     }
 
     const { Button, Text } = $.ui.resolve(e)
-    const [, filled = '', left = '', words = now.row, tick = ''] =
-      BAR.exec(now.row) ?? []
+    const [, filled = '', left = '', words = now.row] = BAR.exec(now.row) ?? []
 
     return (
       <Button
@@ -111,7 +110,6 @@ export const register: Register = on => {
           {left}
         </Text>
         {words}
-        <Text color="success">{tick}</Text>
       </Button>
     )
   })
