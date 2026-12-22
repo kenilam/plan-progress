@@ -97,8 +97,12 @@ const fromFile = (state, now) => {
     return state;
   }
   const { total, done, waiting } = boxes(state.plan);
-  const first = state.first ?? (done > 0 ? state.total || total : null);
-  return counted(state, { total, done, waiting, first }, now);
+  const from =
+    done === 0 && state.done > 0
+      ? { ...state, done: 0, total: 0, first: null, mark: null }
+      : state;
+  const first = from.first ?? (done > 0 ? from.total || total : null);
+  return counted(from, { total, done, waiting, first }, now);
 };
 
 const MARKER = /^<!-- plan-progress -->\s*$/m;

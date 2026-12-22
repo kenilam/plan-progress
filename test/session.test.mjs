@@ -258,6 +258,21 @@ test('a plan note without checkboxes is counted by its list', () => {
   assert.equal(statusline(), 'plan 1 of 3');
 });
 
+test('a new plan in the same session starts fresh', () => {
+  const { hook, tool, plan, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  mkdirSync(dirname(plan));
+  const save = (text) => {
+    writeFileSync(plan, text);
+    tool('Write', { file_path: plan }, {});
+  };
+  save('- [ ] a\n- [ ] b\n');
+  save('- [x] a\n- [x] b\n');
+  save('- [ ] c\n- [ ] d\n- [ ] e\n- [ ] f\n');
+  save('- [x] c\n- [ ] d\n- [ ] e\n- [ ] f\n');
+  assert.equal(statusline(), '███░░░░░░░  1 of 4 tasks so far');
+});
+
 test('a TodoWrite list is counted whole', () => {
   const { hook, tool, statusline } = session();
   hook('SessionStart', { source: 'startup' });

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -81,6 +81,13 @@ const rows = [
   state?.note?.total > 0 ? linked(whole(state.note), state.note.path) : null,
 ].filter(Boolean);
 
-if (rows.length) {
-  console.log(rows.join(' · '));
+const text = rows.join(' · ');
+const banded = existsSync(`${session}.band`);
+
+if (input?.band && rows.length) {
+  console.log(text.replace(/\u001b\]8;;[^\u001b]*\u001b\\/g, ''));
+}
+
+if (!input?.band && !banded && rows.length) {
+  console.log(text);
 }
