@@ -47,11 +47,12 @@ export const estimate = ({
   done,
   total,
   waiting = 0,
+  failed = 0,
   first,
   durations,
   history,
 }) => {
-  const left = total - done - waiting;
+  const left = total - done - waiting - failed;
   if (left <= 0 || durations.length < ENOUGH_TASKS) {
     return null;
   }
@@ -59,7 +60,7 @@ export const estimate = ({
   const typical = median(durations);
   const deviation = spread(durations);
   const expected = Math.round((first ?? total) * growth(history));
-  const most = Math.max(left, expected - done - waiting);
+  const most = Math.max(left, expected - done - waiting - failed);
   return {
     low: Math.max(
       left * Math.min(...durations),

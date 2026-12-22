@@ -59,7 +59,8 @@ const timed = (state, tasks, now) => {
 const counted = (state, tasks, now) => {
   const next = { ...timed(state, tasks, now), ...tasks };
   const history = read(paths.history, {});
-  const finished = next.total > 0 && next.done === next.total;
+  const finished =
+    next.total > 0 && next.done + (next.failed ?? 0) === next.total;
   if (finished) {
     history[event.session_id] = {
       first: next.first ?? next.total,
@@ -122,13 +123,13 @@ const fromFile = (state, now) => {
   if (state.source === 'tasks') {
     return state;
   }
-  const { total, done, waiting } = boxes(state.plan);
+  const { total, done, waiting, failed } = boxes(state.plan);
   const from =
     done === 0 && state.done > 0
       ? { ...state, done: 0, total: 0, first: null, mark: null, durations: [], predictions: [] }
       : state;
   const first = from.first ?? (done > 0 ? from.total || total : null);
-  return counted(from, { total, done, waiting, first }, now);
+  return counted(from, { total, done, waiting, failed, first }, now);
 };
 
 const MARKER = /^<!-- plan-progress -->\s*$/m;

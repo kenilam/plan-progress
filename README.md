@@ -54,7 +54,9 @@ The estimate is the typical time per finished step, times the steps left. Typica
 - The clock time is shown only while Claude is working, since it slides for as long as Claude waits for you.
 - When a session finishes its plan, the plugin records how many steps the plan started with and ended with. Once three sessions are recorded, the upper end of the range allows for the usual growth.
 
-A step that starts with `(waiting)`, such as `- [ ] (waiting) the review`, is counted and shown as `1 waiting`, and left out of the time estimate, since it takes as long as someone else takes. The same goes for a long background run: the estimate is Claude's working time, so a 30 minute job that runs while Claude is idle isn't in it.
+A step that starts with `(waiting)`, such as `- [ ] (waiting) the review`, is counted and shown as `1 waiting`, and left out of the time estimate, since it takes as long as someone else takes. A step Claude tried and couldn't finish starts with `(failed)` and stays unticked. The row shows `1 failed` in red, the task list marks it with a cross, and it's left out of the estimate. While Claude is working, a spinner turns at the start of the row.
+
+The same goes for waiting on a long background run: the estimate is Claude's working time, so a 30 minute job that runs while Claude is idle isn't in it.
 
 The numbers are only as even as the steps. One step that takes ten times longer than the others widens the range for the rest of the session.
 

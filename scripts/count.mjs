@@ -23,7 +23,13 @@ const HANDLERS = {
   },
   TaskUpdate: (tasks, { input }) => {
     const id = String(input.taskId);
-    if (!input.status || !tasks.list.has(id)) {
+    if (!tasks.list.has(id)) {
+      return;
+    }
+    if (input.subject) {
+      tasks.list.set(id, { ...tasks.list.get(id), subject: input.subject });
+    }
+    if (!input.status) {
       return;
     }
     if (STARTED.has(input.status)) {
@@ -85,11 +91,18 @@ const safely = (read) => {
 };
 
 const WAITING = /^\(waiting\)/i;
+const FAILED = /^\(failed\)/i;
+
+const marks = (text) => ({
+  waiting: WAITING.test(text),
+  failed: FAILED.test(text),
+});
 
 const tally = (items) => ({
   total: items.length,
   done: items.filter(({ done }) => done).length,
   waiting: items.filter(({ done, waiting }) => !done && waiting).length,
+  failed: items.filter(({ done, failed }) => !done && failed).length,
 });
 
 const BOX = /^\s*[-*] \[([ xX])\] (.*)$/;
@@ -100,7 +113,7 @@ const boxed = (lines) =>
   lines
     .map((line) => BOX.exec(line))
     .filter(Boolean)
-    .map(([, mark, text]) => ({ done: mark !== ' ', waiting: WAITING.test(text) }));
+    .map(([, mark, text]) => ({ done: mark !== ' ', ...marks(text) }));
 
 export const boxes = (path) =>
   tally(boxed(safely(() => readFileSync(path, 'utf8').split('\n'))));
@@ -113,7 +126,7 @@ const listed = (lines, marker) => {
   return (end < 0 ? rest : rest.slice(0, end))
     .map((line) => ITEM.exec(line))
     .filter(Boolean)
-    .map(([, text]) => ({ done: DONE.test(text), waiting: WAITING.test(text) }));
+    .map(([, text]) => ({ done: DONE.test(text), ...marks(text) }));
 };
 
 export const steps = (path, marker) => {
@@ -136,7 +149,7 @@ export const count = ({ transcript, seen }) => {
   const items = [...tasks.list.values()].map(({ status, subject }) => ({
     subject,
     done: !OPEN.has(status),
-    waiting: WAITING.test(subject ?? ''),
+    ...marks(subject ?? ''),
   }));
   return { ...tally(items), first: tasks.first, items, ahead };
 };

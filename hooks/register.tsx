@@ -5,6 +5,8 @@ import type { Progress, Task } from '../types'
 
 const PANE = 'tasks'
 const DATA = '.claude/plugins/data/plan-progress-plan-progress'
+const FAILED = /^\(failed\)/i
+const WAITING = /^\(waiting\)/i
 const BOX = /^\s*[-*] \[([ xX])\] (.*)$/
 const PLAN_TOOLS = ['Write', 'Edit', 'MultiEdit', 'TaskCreate', 'TaskUpdate', 'TodoWrite']
 
@@ -19,14 +21,29 @@ const isFocused = atom({ plugin: 'plan-progress', key: 'isFocused' } as const, f
 const progress = atom(
   { plugin: 'plan-progress', key: 'progress' } as const,
   null,
-  { shape: 'progress-2' },
+  { shape: 'progress-3' },
 )
 
 const listed = (text: string): Task[] =>
   text.split('\n').flatMap((line, index) => {
     const box = BOX.exec(line)
 
-    return box ? [{ line: index + 1, isDone: box[1] !== ' ', text: box[2] ?? '' }] : []
+    if (!box) {
+      return []
+    }
+
+    const text = box[2] ?? ''
+    const isDone = box[1] !== ' '
+
+    return [
+      {
+        line: index + 1,
+        text,
+        isDone,
+        isFailed: !isDone && FAILED.test(text),
+        isWaiting: !isDone && WAITING.test(text),
+      },
+    ]
   })
 
 const load = async ($: EngineInterface): Promise<Progress | null> => {
@@ -57,6 +74,18 @@ const drill = async ($: EngineInterface, plan: string, task: Task) => {
   if (opened === null || opened.exitCode !== 0) {
     await $.process.run(['open', plan])
   }
+}
+
+const mark = (task: Task, isNext: boolean) => {
+  if (task.isDone) {
+    return '✓'
+  }
+
+  if (task.isFailed) {
+    return '✗'
+  }
+
+  return isNext ? '▸' : '□'
 }
 
 const show = ($: EngineInterface) =>
@@ -160,7 +189,9 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const now = await read($, progress)
     const tasks = now?.tasks ?? []
-    const open = tasks.findIndex(task => !task.isDone)
+    const open = tasks.findIndex(
+      task => !task.isDone && !task.isFailed && !task.isWaiting,
+    )
     const first = Math.max(open, 0)
     const plan = now?.plan ?? ''
 
@@ -175,7 +206,10 @@ export const register: Register = on => {
             autoFocus={index === first ? true : undefined}
             onPress={() => drill($, plan, task)}
           >
-            <Text color="success">{task.isDone ? '✓' : '□'}</Text> {task.text}
+            <Text color={task.isFailed ? 'error' : 'success'}>
+              {mark(task, index === open)}
+            </Text>{' '}
+            {task.text}
           </Button>
         ))}
         <Text dimColor>

@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 const PLAN = '/work/.plan-progress/one.md'
-const TASKS = '# Plan\n\n- [x] Read the code\n- [ ] Write the fix\n'
+const TASKS =
+  '# Plan\n\n- [x] Read the code\n- [ ] Write the fix\n- [ ] (failed) Run the tests: blocked\n'
 
 const PANE = {
   plugin: 'plan-progress',
@@ -49,7 +50,10 @@ test('the task list ticks finished tasks and opens one at its line', async ($, o
   const open = await ui.find({ type: 'Button', key: 'task:4' })
 
   expect(done?.text).toBe('✓ Read the code')
-  expect(open?.text).toBe('□ Write the fix')
+  expect(open?.text).toBe('▸ Write the fix')
+  expect((await ui.find({ type: 'Button', key: 'task:5' }))?.text).toBe(
+    '✗ (failed) Run the tests: blocked',
+  )
 
   await ui.press({ key: 'task:4' })
 

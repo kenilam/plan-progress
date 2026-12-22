@@ -81,6 +81,7 @@ const session = () => {
         encoding: 'utf8',
       })
         .replace(/\u001b\]8;;[^\u001b]*\u001b\\|\u001b\[[\d;]*m/g, '')
+        .replace(/^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /, '')
         .trim(),
     setup: () => run('setup.mjs', {}, [data]),
   };
@@ -387,6 +388,50 @@ test('steps ticked together are timed as one and bring one reminder', () => {
   );
   assert.equal(state().durations.length, 2);
   assert.equal(save('- [x] a\n- [x] b\n- [x] c\n- [x] d\n'), '');
+});
+
+test('a failed step is shown, left out of the estimate, and ends the plan', () => {
+  const { hook, tool, plan, state, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  mkdirSync(dirname(plan));
+  const save = (text) => {
+    writeFileSync(plan, text);
+    tool('Write', { file_path: plan }, {});
+  };
+  save('- [ ] a\n- [ ] b\n- [ ] c\n');
+  save('- [x] a\n- [ ] (failed) b: blocked\n- [ ] c\n');
+  assert.equal(state().failed, 1);
+  assert.equal(statusline(), '███░░░░░░░  1 of 3 tasks so far · 1 failed');
+  save('- [x] a\n- [ ] (failed) b: blocked\n- [x] c\n');
+  assert.equal(statusline(), '✗  2 of 3 tasks done · 1 failed');
+  assert.equal(
+    estimate({
+      total: 6,
+      first: 6,
+      done: 3,
+      failed: 3,
+      durations: [1, 2, 3],
+      history: {},
+    }),
+    null,
+  );
+});
+
+test('the row starts with a spinner while Claude works', () => {
+  const { data, hook, tool, plan } = session();
+  hook('SessionStart', { source: 'startup' });
+  hook('UserPromptSubmit');
+  mkdirSync(dirname(plan));
+  writeFileSync(plan, '- [ ] a\n- [ ] b\n');
+  tool('Write', { file_path: plan }, {});
+  const row = () =>
+    execFileSync('node', [join(data, 'statusline.mjs')], {
+      input: JSON.stringify({ session_id: 'one' }),
+      encoding: 'utf8',
+    }).replace(/\u001b\]8;;[^\u001b]*\u001b\\|\u001b\[[\d;]*m/g, '');
+  assert.match(row(), /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] ░/);
+  hook('Stop');
+  assert.match(row(), /^░/);
 });
 
 test('one slow task moves the estimate less than it moves the average', () => {

@@ -6,6 +6,9 @@ const CELLS = 10;
 const MINUTE = 60_000;
 const GREEN = '\u001b[32m';
 const DIM = '\u001b[2m';
+const RED = '\u001b[31m';
+const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+const FRAME = 120;
 const PLAIN = '\u001b[22;39m';
 
 const read = (path) => {
@@ -59,12 +62,22 @@ const left = (state) => {
 };
 
 const line = (state) => {
-  const { done, total, waiting, working } = state;
+  const { done, total, waiting, failed = 0, working } = state;
   const { low, high } = left(state);
   if (done >= total) {
     return `${GREEN}✓${PLAIN}  ${done} of ${total} tasks done`;
   }
-  const parts = [`${bar(state)}  ${done} of ${total} tasks so far`];
+  const failures = `${RED}${failed} failed${PLAIN}`;
+  if (done + failed >= total) {
+    return `${RED}✗${PLAIN}  ${done} of ${total} tasks done · ${failures}`;
+  }
+  const spinner = working
+    ? `${FRAMES[Math.floor(Date.now() / FRAME) % FRAMES.length]} `
+    : '';
+  const parts = [`${spinner}${bar(state)}  ${done} of ${total} tasks so far`];
+  if (failed > 0) {
+    parts.push(failures);
+  }
   if (waiting > 0) {
     parts.push(`${waiting} waiting`);
   }

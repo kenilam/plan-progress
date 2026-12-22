@@ -20,6 +20,7 @@ For a request of more than one step:
 4. Add a step the work turns up at once. Remove one you no longer need.
 5. A question the user must answer is a step, ticked when they answer. When the work runs on questions, write one step per question you expect before asking the first.
 6. A step that only waits starts with `(waiting)`: `- [ ] (waiting) the review`. That covers a review, a deploy, a reply, and a background command that runs for minutes while you are idle. It's counted and left out of the time estimate, which covers only your working time.
+7. A step you tried and can't finish stays unticked and starts with `(failed)`, with the reason: `- [ ] (failed) run the tests: node needs approval`. It's shown as failed and left out of the estimate. Drop the mark if it later succeeds.
 
 A one-step request needs no plan.
 
