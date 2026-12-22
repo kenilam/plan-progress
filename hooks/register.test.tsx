@@ -30,7 +30,15 @@ test('the task list ticks finished tasks and opens one at its line', async ($, o
   on('process.run', (_, e) => {
     ran.push([...e.argv])
 
-    return { value: { exitCode: 0, stdout: ROW, stderr: '' } }
+    return {
+      value: {
+        exitCode: 0,
+        stdout: ROW,
+        stderr: '',
+        isStdoutTruncated: false,
+        isStderrTruncated: false,
+      },
+    }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
