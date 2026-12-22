@@ -202,6 +202,22 @@ test('counts calls the transcript has not written yet', () => {
   assert.equal(state().done, 1);
 });
 
+test('the bar is full only when every task is done', () => {
+  const { hook, tool, plan, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  mkdirSync(dirname(plan));
+  const save = (text) => {
+    writeFileSync(plan, text);
+    tool('Write', { file_path: plan }, {});
+  };
+  save('- [ ] a\n- [ ] b\n');
+  save('- [x] a\n- [ ] b\n');
+  save('- [x] a\n- [x] b\n- [ ] c\n');
+  assert.equal(statusline(), '█████████░ +1 add,  2 of 3 tasks so far');
+  save('- [x] a\n- [x] b\n- [x] c\n');
+  assert.equal(statusline(), '██████████ +1 add,  3 of 3 tasks done');
+});
+
 test('a TodoWrite list is counted whole', () => {
   const { hook, tool, statusline } = session();
   hook('SessionStart', { source: 'startup' });

@@ -15,7 +15,8 @@ const read = (path) => {
 
 const bar = ({ done, total, first }) => {
   const planned = first ?? total;
-  const filled = Math.round((Math.min(done, planned) / planned) * CELLS);
+  const share = Math.round((Math.min(done, planned) / planned) * CELLS);
+  const filled = done < total ? Math.min(share, CELLS - 1) : CELLS;
   const added = total - planned;
   const cells = '█'.repeat(filled) + '░'.repeat(CELLS - filled);
   return added > 0 ? `${cells} +${added} add,` : cells;
