@@ -180,6 +180,18 @@ test('a marked note is counted as the plan across sessions', () => {
   assert.equal(first.state().note, undefined);
 });
 
+test('edits of the plan file are allowed without a prompt, other files are not', () => {
+  const { hook, plan } = session();
+  hook('SessionStart', { source: 'startup' });
+  const asked = (path) =>
+    hook('PreToolUse', { tool_name: 'Write', tool_input: { file_path: path } });
+  assert.equal(
+    JSON.parse(asked(plan)).hookSpecificOutput.permissionDecision,
+    'allow',
+  );
+  assert.equal(asked('/elsewhere/notes.md'), '');
+});
+
 test('counts calls the transcript has not written yet', () => {
   const { hook, create, update, state } = session();
   hook('SessionStart', { source: 'startup' });

@@ -24,7 +24,7 @@ It needs `node` on your `PATH`.
 At the start of every session a hook gives Claude one rule: write the whole plan down before starting, and tick each step as it's done. Where the plan goes depends on the session:
 
 - With task tools (`TaskCreate` and `TaskUpdate`, or `TodoWrite`), the plan is the task list.
-- Without them, Claude writes checkboxes to `.plan-progress/<session id>.md` in the working folder. The first write adds a `.gitignore` to that folder, so it doesn't show up as untracked.
+- Without them, Claude writes checkboxes to `.plan-progress/<session id>.md` in the working folder. The first write adds a `.gitignore` to that folder, so it doesn't show up as untracked. The plugin allows Claude's edits of that one file, so they don't raise a permission prompt.
 
 A question Claude needs you to answer is a step like any other: it's written into the plan before the first one is asked, and ticked when you answer. Your thinking time isn't counted, so for a session made of questions the count is the useful part and the time left only covers Claude's side.
 
@@ -52,10 +52,6 @@ The estimate is the average time per finished step, times the steps left. Only t
 - When a session finishes its plan, the plugin records how many steps the plan started with and ended with. Once three sessions are recorded, the upper end of the range allows for the usual growth.
 
 The numbers are only as even as the steps. One step that takes ten times longer than the others widens the range for the rest of the session.
-
-## What it doesn't do
-
-- In a session without task tools and in the default permission mode, Claude asks before each edit of the plan file unless you allow edits for the session.
 
 ## Develop
 

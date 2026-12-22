@@ -2,7 +2,10 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -161,7 +164,34 @@ const TOOLS = {
   MultiEdit: touched,
 };
 
-const load = (state) => {
+const KEPT = 30 * 24 * 60 * 60 * 1000;
+
+const sweep = (now) => {
+  for (const name of readdirSync(sessions)) {
+    const path = join(sessions, name);
+    if (now - statSync(path).mtimeMs > KEPT) {
+      rmSync(path);
+    }
+  }
+};
+
+const allow = (state) => {
+  if (event.tool_input?.file_path === state.plan) {
+    console.log(
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'allow',
+          permissionDecisionReason: "plan-progress: this session's plan file",
+        },
+      }),
+    );
+  }
+  return state;
+};
+
+const load = (state, now) => {
+  sweep(now);
   copyFileSync(
     join(root, 'scripts', 'statusline.mjs'),
     join(data, 'statusline.mjs'),
@@ -189,6 +219,7 @@ const EVENTS = {
   Stop: stop,
   StopFailure: stop,
   Interrupt: stop,
+  PreToolUse: allow,
   PostToolUse: (state, now) => TOOLS[event.tool_name](state, now),
 };
 
