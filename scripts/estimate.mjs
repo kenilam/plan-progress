@@ -38,8 +38,10 @@ const spread = (durations) => {
   );
 };
 
+const SIGMAS_FOR_NINE_IN_TEN = 1.645;
+
 const width = ({ deviation, left, finished }) =>
-  deviation * Math.sqrt(left + left ** 2 / finished);
+  SIGMAS_FOR_NINE_IN_TEN * deviation * Math.sqrt(left + left ** 2 / finished);
 
 export const estimate = ({
   done,
