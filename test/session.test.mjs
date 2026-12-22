@@ -101,7 +101,7 @@ test('counts tasks, a deleted one and ones added after the start', () => {
     (({ done, total, first }) => ({ done, total, first }))(state()),
     { done: 1, total: 5, first: 4 },
   );
-  assert.equal(statusline(), '███░░░░░░░ +1 add,  1 of 5 tasks so far');
+  assert.equal(statusline(), '███░░░░░░░ +1 add,  1 of 5 tasks');
 });
 
 test('the row links to a file that lists the tasks', () => {
@@ -128,10 +128,10 @@ test('without task tools, the plan file is counted', () => {
     return tool('Write', { file_path: plan }, {});
   };
   save('# Plan\n\n- [ ] a\n- [ ] b\n- [ ] c\n- [ ] d\n');
-  assert.equal(statusline(), '░░░░░░░░░░  0 of 4 tasks so far');
+  assert.equal(statusline(), '░░░░░░░░░░  0 of 4 tasks');
   assert.equal(readFileSync(join(dirname(plan), '.gitignore'), 'utf8'), '*\n');
   save('- [x] a\n- [ ] b\n- [ ] c\n- [ ] d\n- [ ] e\n');
-  assert.equal(statusline(), '███░░░░░░░ +1 add,  1 of 5 tasks so far');
+  assert.equal(statusline(), '███░░░░░░░ +1 add,  1 of 5 tasks');
   tool('Write', { file_path: '/elsewhere/notes.md' }, {});
   assert.equal(state().total, 5);
   writeFileSync(plan, '- [x] a\n- [x] b\n- [ ] c\n- [ ] d\n- [ ] e\n');
@@ -214,7 +214,7 @@ test('the bar is full only when every task is done', () => {
   save('- [ ] a\n- [ ] b\n');
   save('- [x] a\n- [ ] b\n');
   save('- [x] a\n- [x] b\n- [ ] c\n');
-  assert.equal(statusline(), '█████████░ +1 add,  2 of 3 tasks so far');
+  assert.equal(statusline(), '█████████░ +1 add,  2 of 3 tasks');
   save('- [x] a\n- [x] b\n- [x] c\n');
   assert.equal(statusline(), '✓  3 of 3 tasks done');
 });
@@ -226,7 +226,7 @@ test('a task that waits on someone else is counted but not timed', () => {
   writeFileSync(plan, '- [x] a\n- [ ] b\n- [ ] (waiting) the review\n');
   tool('Write', { file_path: plan }, {});
   assert.equal(state().waiting, 1);
-  assert.equal(statusline(), '███░░░░░░░  1 of 3 tasks so far · 1 waiting');
+  assert.equal(statusline(), '███░░░░░░░  1 of 3 tasks · 1 waiting');
   assert.equal(
     estimate({
       total: 3,
@@ -284,7 +284,7 @@ test('a new plan in the same session starts fresh', () => {
   save('- [x] a\n- [x] b\n');
   save('- [ ] c\n- [ ] d\n- [ ] e\n- [ ] f\n');
   save('- [x] c\n- [ ] d\n- [ ] e\n- [ ] f\n');
-  assert.equal(statusline(), '███░░░░░░░  1 of 4 tasks so far');
+  assert.equal(statusline(), '███░░░░░░░  1 of 4 tasks');
 });
 
 test('a TodoWrite list is counted whole', () => {
@@ -296,7 +296,7 @@ test('a TodoWrite list is counted whole', () => {
       { content: 'b', status: 'in_progress' },
     ],
   });
-  assert.equal(statusline(), '█████░░░░░  1 of 2 tasks so far');
+  assert.equal(statusline(), '█████░░░░░  1 of 2 tasks');
 });
 
 test('session start prints the rule', () => {
@@ -401,7 +401,7 @@ test('a failed step is shown, left out of the estimate, and ends the plan', () =
   save('- [ ] a\n- [ ] b\n- [ ] c\n');
   save('- [x] a\n- [ ] (failed) b: blocked\n- [ ] c\n');
   assert.equal(state().failed, 1);
-  assert.equal(statusline(), '███░░░░░░░  1 of 3 tasks so far · 1 failed');
+  assert.equal(statusline(), '███░░░░░░░  1 of 3 tasks · 1 failed');
   save('- [x] a\n- [ ] (failed) b: blocked\n- [x] c\n');
   assert.equal(statusline(), '✗  2 of 3 tasks done · 1 failed');
   assert.equal(
@@ -540,7 +540,7 @@ test('setup keeps an existing status line and can run twice', () => {
   });
   assert.match(
     shown.replace(/\u001b\[[\d;]*m/g, ''),
-    /^theirs\n.*░░░░░░░░░░  0 of 1 tasks so far/,
+    /^theirs\n.*░░░░░░░░░░  0 of 1 tasks/,
   );
   writeFileSync(join(data, 'statusline.mjs'), '');
   execFileSync('rm', [join(data, 'statusline.mjs')]);

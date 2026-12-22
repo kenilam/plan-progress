@@ -74,7 +74,7 @@ const line = (state) => {
   const spinner = working
     ? `${FRAMES[Math.floor(Date.now() / FRAME) % FRAMES.length]} `
     : '';
-  const parts = [`${spinner}${bar(state)}  ${done} of ${total} tasks so far`];
+  const parts = [`${spinner}${bar(state)}  ${done} of ${total} tasks`];
   if (failed > 0) {
     parts.push(failures);
   }
