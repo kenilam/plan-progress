@@ -302,7 +302,7 @@ test('session start prints the rule', () => {
   const { hook } = session();
   const printed = hook('SessionStart', { source: 'startup' });
   assert.match(printed, /^# Plan progress/);
-  assert.match(printed, /write every step you expect into the plan/);
+  assert.match(printed, /Write every step you expect before you start/);
 });
 
 test('time waiting for the user is not counted', async () => {

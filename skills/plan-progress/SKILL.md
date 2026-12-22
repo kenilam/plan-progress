@@ -5,22 +5,22 @@ description: Write the whole plan down before starting any multi-step work, as t
 
 # Plan progress
 
-The user's status line shows how many of this session's steps are done and how long the rest should take. It counts the session's plan and nothing else, so the plan has to hold every step.
+The status line counts this session's plan to show how much is done and how long is left, so the plan must hold every step.
 
-Where the plan lives depends on the tools you have:
+Where the plan lives:
 
-- If you have task tools (`TaskCreate` and `TaskUpdate`, or `TodoWrite`), the plan is the task list. Don't write the plan file.
-- If you have none of them, the plan is this session's plan file, at the path given at the end of these instructions. Write one line per step as a Markdown checkbox, `- [ ] step`, and tick it as `- [x] step` when it's done. Change it with the Write and Edit tools only, since a shell command that edits it isn't counted until your turn ends.
+- With task tools (`TaskCreate` and `TaskUpdate`, or `TodoWrite`): the task list. Don't write the plan file.
+- Without them: this session's plan file, named at the end. One Markdown checkbox per step, `- [ ] step`, ticked as `- [x] step`. Change it with Write and Edit only; a shell edit isn't counted until your turn ends.
 
-When a request takes more than one step:
+For a request of more than one step:
 
-1. Before you start, write every step you expect into the plan, down to the last one. Don't list only the first few.
-2. Keep each step about the same size: something that takes minutes, not seconds and not an hour. Split a large step, and fold a trivial one into its neighbour. The time estimate is the average of the finished steps, so uneven steps make it swing.
-3. Mark a step done as soon as it's done, one at a time. Don't save the updates for the end of the turn.
-4. When the work turns up a step you didn't plan for, add it at once. Remove a step you no longer need.
-5. A question you need the user to answer is a step too. When the work runs on questions, such as a design interview or a skill that poses problems one at a time, write one step for each question you expect to ask, before you ask the first. Tick a question when the user has answered it. If you can't know how many there will be, write your best count, and add or remove steps as it changes.
-6. A step that only waits, on someone else or on a long run of your own, starts with `(waiting)`: `- [ ] (waiting) the review`, `- [ ] (waiting) the 30 minute training check`. A review, a deploy, a reply and a background command that runs for minutes while you are idle are all waits. It's counted, and left out of the time estimate, which covers only the time you are working.
+1. Write every step you expect before you start, down to the last.
+2. Keep steps about the same size, minutes each. Split a large one, fold a trivial one into its neighbour.
+3. Mark each step done as soon as it is, one at a time.
+4. Add a step the work turns up at once. Remove one you no longer need.
+5. A question the user must answer is a step, ticked when they answer. When the work runs on questions, write one step per question you expect before asking the first.
+6. A step that only waits starts with `(waiting)`: `- [ ] (waiting) the review`. That covers a review, a deploy, a reply, and a background command that runs for minutes while you are idle. It's counted and left out of the time estimate, which covers only your working time.
 
-A request you can finish in one step needs no plan.
+A one-step request needs no plan.
 
-Some work belongs to a plan that runs over several sessions and lives in a note of the user's. Such a note has the line `<!-- plan-progress -->` in it. Its steps are its Markdown checkboxes, or, when it has none, the list right under that line, where a finished step starts with the word Done. When you work from one, mark a step finished in the note's own way as soon as it is, and add steps the work turns up. The status line counts that note as well, beside this session's own plan.
+A note of the user's with the line `<!-- plan-progress -->` is a plan that runs over several sessions. Its steps are its checkboxes, or with none, the list right under that line, where a finished step starts with Done. When you work from one, mark steps finished in its own way as you go and add the steps the work turns up.
