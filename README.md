@@ -3,10 +3,10 @@
 A Claude Code plugin that adds one row to the status line: how many steps of the session's plan are done, and how long the rest should take.
 
 ```
-██████░░░░ +2  6 of 12 so far · 20 min to 45 min left · done by 14:30 to 14:55
+██████░░░░ +2 add,  6 of 12 tasks so far · 20 min to 45 min left · done by 14:30 to 14:55
 ```
 
-The bar is drawn against the plan as it stood when work started. Steps added later show as `+2` at its end, so a growing plan doesn't move the bar backwards. Clicking the row opens the list of steps, in terminals that support links.
+The bar is drawn against the plan as it stood when work started. Steps added later show as `+2 add,` after it, so a growing plan doesn't move the bar backwards. Clicking the row opens the list of steps, in terminals that support links.
 
 ## Install
 
@@ -37,7 +37,7 @@ Put `<!-- plan-progress -->` on a line of its own in the note that holds the pla
 A session is tied to the first such note Claude reads or edits, and the row gains a second part:
 
 ```
-██████░░░░  3 of 5 so far · plan 12 of 30, about 4 sessions left
+██████░░░░  3 of 5 tasks so far · plan 12 of 30, about 4 sessions left
 ```
 
 "Sessions left" is the steps left divided by the usual number of steps a session ticks in that note. It appears once two earlier sessions have ticked steps there. A session that opens no marked note shows only its own plan.

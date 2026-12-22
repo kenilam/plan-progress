@@ -18,7 +18,7 @@ const bar = ({ done, total, first }) => {
   const filled = Math.round((Math.min(done, planned) / planned) * CELLS);
   const added = total - planned;
   const cells = '█'.repeat(filled) + '░'.repeat(CELLS - filled);
-  return added > 0 ? `${cells} +${added}` : cells;
+  return added > 0 ? `${cells} +${added} add,` : cells;
 };
 
 const minutes = (duration) => {
@@ -39,9 +39,9 @@ const range = (low, high, format) => {
 const line = (state) => {
   const { done, total, low, high, working } = state;
   if (done >= total) {
-    return `${bar(state)}  ${done} of ${total} done`;
+    return `${bar(state)}  ${done} of ${total} tasks done`;
   }
-  const parts = [`${bar(state)}  ${done} of ${total} so far`];
+  const parts = [`${bar(state)}  ${done} of ${total} tasks so far`];
   if (high === undefined) {
     return parts[0];
   }

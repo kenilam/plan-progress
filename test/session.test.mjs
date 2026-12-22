@@ -100,7 +100,7 @@ test('counts tasks, a deleted one and ones added after the start', () => {
     (({ done, total, first }) => ({ done, total, first }))(state()),
     { done: 1, total: 5, first: 4 },
   );
-  assert.equal(statusline(), '███░░░░░░░ +1  1 of 5 so far');
+  assert.equal(statusline(), '███░░░░░░░ +1 add,  1 of 5 tasks so far');
 });
 
 test('the row links to a file that lists the tasks', () => {
@@ -127,10 +127,10 @@ test('without task tools, the plan file is counted', () => {
     return tool('Write', { file_path: plan }, {});
   };
   save('# Plan\n\n- [ ] a\n- [ ] b\n- [ ] c\n- [ ] d\n');
-  assert.equal(statusline(), '░░░░░░░░░░  0 of 4 so far');
+  assert.equal(statusline(), '░░░░░░░░░░  0 of 4 tasks so far');
   assert.equal(readFileSync(join(dirname(plan), '.gitignore'), 'utf8'), '*\n');
   save('- [x] a\n- [ ] b\n- [ ] c\n- [ ] d\n- [ ] e\n');
-  assert.equal(statusline(), '███░░░░░░░ +1  1 of 5 so far');
+  assert.equal(statusline(), '███░░░░░░░ +1 add,  1 of 5 tasks so far');
   tool('Write', { file_path: '/elsewhere/notes.md' }, {});
   assert.equal(state().total, 5);
   writeFileSync(plan, '- [x] a\n- [x] b\n- [ ] c\n- [ ] d\n- [ ] e\n');
@@ -211,7 +211,7 @@ test('a TodoWrite list is counted whole', () => {
       { content: 'b', status: 'in_progress' },
     ],
   });
-  assert.equal(statusline(), '█████░░░░░  1 of 2 so far');
+  assert.equal(statusline(), '█████░░░░░  1 of 2 tasks so far');
 });
 
 test('session start prints the rule', () => {
@@ -292,7 +292,7 @@ test('setup keeps an existing status line and can run twice', () => {
     input: JSON.stringify({ session_id: 'one' }),
     encoding: 'utf8',
   });
-  assert.match(shown, /^theirs\n.*░░░░░░░░░░  0 of 1 so far/);
+  assert.match(shown, /^theirs\n.*░░░░░░░░░░  0 of 1 tasks so far/);
   writeFileSync(join(data, 'statusline.mjs'), '');
   execFileSync('rm', [join(data, 'statusline.mjs')]);
   const after = execFileSync('sh', ['-c', statusLine.command], {
