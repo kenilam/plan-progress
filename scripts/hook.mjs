@@ -195,8 +195,10 @@ const TOOLS = {
   Write: touched,
   Edit: touched,
   MultiEdit: touched,
+  Bash: (state) => state,
 };
 
+const UNPLANNED_CALLS = 4;
 const KEPT = 30 * 24 * 60 * 60 * 1000;
 
 const sweep = (now) => {
@@ -248,7 +250,7 @@ const stop = (state, now) => ({
 
 const EVENTS = {
   SessionStart: load,
-  UserPromptSubmit: (state, now) => ({ ...state, workingSince: now }),
+  UserPromptSubmit: (state, now) => ({ ...state, workingSince: now, calls: 0 }),
   Stop: stop,
   StopFailure: stop,
   Interrupt: stop,
@@ -279,11 +281,31 @@ const together = state.total > 0 ? next.done - state.done : 0;
 const reminds =
   event.hook_event_name === 'PostToolUse' && together > 1 && !state.reminded;
 
+const calls =
+  event.hook_event_name === 'PostToolUse' ? (next.calls ?? 0) + 1 : next.calls;
+const unplanned =
+  event.hook_event_name === 'PostToolUse' &&
+  next.total === 0 &&
+  !next.note &&
+  calls === UNPLANNED_CALLS;
+
 write(paths.state, {
   ...next,
+  calls,
   working: next.workingSince !== null,
   reminded: state.reminded || reminds,
 });
+
+if (unplanned) {
+  console.log(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUse',
+        additionalContext: `plan-progress: this turn has made ${calls} tool calls with no plan, so the user's status line shows nothing. If more than one step is left, write the plan now, with a (waiting) step for anything you only wait on.`,
+      },
+    }),
+  );
+}
 
 if (reminds) {
   console.log(

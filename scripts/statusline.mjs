@@ -106,8 +106,13 @@ const whole = ({ done, total, sessions }) => {
   return sessions ? `${counted}, about ${sessions} sessions left` : counted;
 };
 
+const idle = (state) =>
+  state?.working && state.calls >= 1 && !state.note
+    ? `${FRAMES[Math.floor(Date.now() / FRAME) % FRAMES.length]} ${DIM}working, no plan yet${PLAIN}`
+    : null;
+
 const rows = [
-  state?.total > 0 ? linked(line(state), state.plan) : null,
+  state?.total > 0 ? linked(line(state), state.plan) : idle(state),
   state?.note?.total > 0 ? linked(whole(state.note), state.note.path) : null,
 ].filter(Boolean);
 

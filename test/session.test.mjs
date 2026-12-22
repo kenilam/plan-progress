@@ -434,6 +434,22 @@ test('the row starts with a spinner while Claude works', () => {
   assert.match(row(), /^░/);
 });
 
+test('a turn that works without a plan says so and is nudged once', () => {
+  const { hook, tool, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  hook('UserPromptSubmit');
+  assert.equal(statusline(), '');
+  const said = [1, 2, 3, 4, 5].map(() => tool('Bash', { command: 'ls' }, {}));
+  assert.equal(statusline(), 'working, no plan yet');
+  assert.deepEqual(
+    said.map((text) => text !== ''),
+    [false, false, false, true, false],
+  );
+  assert.match(said[3], /4 tool calls with no plan/);
+  hook('Stop');
+  assert.equal(statusline(), '');
+});
+
 test('one slow task moves the estimate less than it moves the average', () => {
   const durations = [2, 2, 3, 3, 40].map((minutes) => minutes * MINUTE);
   const { low, typical } = estimate({
