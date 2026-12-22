@@ -8,6 +8,13 @@ const DATA = '.claude/plugins/data/plan-progress-plan-progress'
 const BOX = /^\s*[-*] \[([ xX])\] (.*)$/
 const PLAN_TOOLS = ['Write', 'Edit', 'MultiEdit', 'TaskCreate', 'TaskUpdate', 'TodoWrite']
 
+const ROW = /\d+ of \d+ tasks/
+const INVERSE = '\u001b[7m'
+const UPRIGHT = '\u001b[27m'
+const LEAVES = ['escape', 'up']
+
+const isFocused = atom({ plugin: 'plan-progress', key: 'isFocused' } as const, false)
+
 const progress = atom(
   { plugin: 'plan-progress', key: 'progress' } as const,
   null,
@@ -63,6 +70,8 @@ const show = ($: EngineInterface) =>
     .catch(() => null)
 
 export const register: Register = on => {
+  let focused = false
+
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'plan-tasks',
@@ -98,18 +107,50 @@ export const register: Register = on => {
     }
   })
 
-  on('ui.key', { component: 'Prompt', key: 'down' }, async ($, e, next) => {
-    const { text } = await $.prompt.read()
-    const now = await read($, progress)
-    const isOurs = text === '' && !e.ctrl && !e.shift && !e.meta && now !== null
+  on('ui.key', { component: 'Prompt' }, async ($, e, next) => {
+    if (!focused) {
+      if (e.key !== 'down' || e.ctrl || e.shift || e.meta) {
+        return next(e)
+      }
 
-    if (!isOurs || now.tasks.length === 0) {
+      const { text } = await $.prompt.read()
+      const now = await read($, progress)
+
+      if (text !== '' || now === null || now.tasks.length === 0) {
+        return next(e)
+      }
+
+      focused = true
+      await update($, isFocused, () => true)
+
+      return {}
+    }
+
+    focused = false
+    await update($, isFocused, () => false)
+
+    if (e.key === 'return') {
+      void show($)
+
+      return {}
+    }
+
+    return LEAVES.includes(e.key) ? {} : next(e)
+  })
+
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    const text = e.props.text
+
+    if (text === null || !(await read($, isFocused))) {
       return next(e)
     }
 
-    void show($)
+    const lit = text
+      .split('\n')
+      .map(line => (ROW.test(line) ? `${INVERSE}${line}${UPRIGHT}` : line))
+      .join('\n')
 
-    return {}
+    return next({ ...e, props: { ...e.props, text: lit } })
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
