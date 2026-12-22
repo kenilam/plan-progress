@@ -57,6 +57,10 @@ A step that starts with `(waiting)`, such as `- [ ] (waiting) the review`, is co
 
 The numbers are only as even as the steps. One step that takes ten times longer than the others widens the range for the rest of the session.
 
+## Ask for a feature or report a fault
+
+Open an issue at [github.com/kenilam/plan-progress/issues](https://github.com/kenilam/plan-progress/issues). For a fault, say what the row showed, what you expected, and whether the session had task tools or wrote a plan file.
+
 ## Develop
 
 ```
