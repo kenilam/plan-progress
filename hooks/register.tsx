@@ -9,6 +9,7 @@ const BOX = /^\s*[-*] \[([ xX])\] (.*)$/
 const PLAN_TOOLS = ['Write', 'Edit', 'MultiEdit', 'TaskCreate', 'TaskUpdate', 'TodoWrite']
 
 const ROW = /\d+ of \d+ tasks/
+const BAR_END = '\u001b[22;39m'
 const INVERSE = '\u001b[7m'
 const UPRIGHT = '\u001b[27m'
 const LEAVES = ['escape', 'up']
@@ -147,7 +148,9 @@ export const register: Register = on => {
 
     const lit = text
       .split('\n')
-      .map(line => (ROW.test(line) ? `${INVERSE}${line}${UPRIGHT}` : line))
+      .map(line =>
+        ROW.test(line) ? `${line.replace(BAR_END, `${BAR_END}${INVERSE}`)}${UPRIGHT}` : line,
+      )
       .join('\n')
 
     return next({ ...e, props: { ...e.props, text: lit } })
