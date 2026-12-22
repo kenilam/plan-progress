@@ -19,7 +19,8 @@ When a request takes more than one step:
 3. Mark a step done as soon as it's done, one at a time. Don't save the updates for the end of the turn.
 4. When the work turns up a step you didn't plan for, add it at once. Remove a step you no longer need.
 5. A question you need the user to answer is a step too. When the work runs on questions, such as a design interview or a skill that poses problems one at a time, write one step for each question you expect to ask, before you ask the first. Tick a question when the user has answered it. If you can't know how many there will be, write your best count, and add or remove steps as it changes.
+6. A step that only waits on someone else, such as a review, a deploy or a reply, starts with `(waiting)`: `- [ ] (waiting) the review`. It's counted, and left out of the time estimate.
 
 A request you can finish in one step needs no plan.
 
-Some work belongs to a plan that runs over several sessions and lives in a note of the user's. Such a note has the line `<!-- plan-progress -->` in it and lists its steps as Markdown checkboxes. When you work from one, tick its checkbox as soon as a step of that plan is finished, and add steps the work turns up. The status line counts that note as well, beside this session's own plan.
+Some work belongs to a plan that runs over several sessions and lives in a note of the user's. Such a note has the line `<!-- plan-progress -->` in it. Its steps are its Markdown checkboxes, or, when it has none, the list right under that line, where a finished step starts with the word Done. When you work from one, mark a step finished in the note's own way as soon as it is, and add steps the work turns up. The status line counts that note as well, beside this session's own plan.

@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boxes, count, usable } from './count.mjs';
+import { boxes, count, steps, usable } from './count.mjs';
 import { estimate } from './estimate.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -96,9 +96,9 @@ const fromFile = (state, now) => {
   if (state.source === 'tasks') {
     return state;
   }
-  const { total, done } = boxes(state.plan);
+  const { total, done, waiting } = boxes(state.plan);
   const first = state.first ?? (done > 0 ? state.total || total : null);
-  return counted(state, { total, done, first }, now);
+  return counted(state, { total, done, waiting, first }, now);
 };
 
 const MARKER = /^<!-- plan-progress -->\s*$/m;
@@ -117,9 +117,11 @@ const tied = (state, path) => {
     return state;
   }
   return marked(path)
-    ? { ...state, note: { path, start: boxes(path).done } }
+    ? { ...state, note: { path, start: open(steps(path, MARKER)) } }
     : state;
 };
+
+const open = ({ total, done }) => total - done;
 
 const middle = (values) => [...values].sort((a, b) => a - b)[values.length >> 1];
 
@@ -128,10 +130,10 @@ const noted = (state) => {
     return state;
   }
   const { path, start } = state.note;
-  const { total, done } = boxes(path);
+  const { total, done } = steps(path, MARKER);
   const plans = read(paths.plans, {});
   const { [event.session_id]: current, ...earlier } = plans[path] ?? {};
-  plans[path] = { ...earlier, [event.session_id]: done - start };
+  plans[path] = { ...earlier, [event.session_id]: start - (total - done) };
   write(paths.plans, plans);
   const paces = Object.values(earlier).filter((ticked) => ticked > 0);
   const sessions =

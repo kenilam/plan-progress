@@ -34,17 +34,25 @@ const clock = (time) =>
 const range = (low, high, format) => {
   const from = format(low);
   const to = format(high);
-  return from === to ? from : `${from} to ${to}`;
+  if (from === to) {
+    return from;
+  }
+  const unit = to.slice(to.lastIndexOf(' '));
+  const short = from.endsWith(unit) && !from.includes(' h ');
+  return `${short ? from.slice(0, -unit.length) : from} to ${to}`;
 };
 
 const line = (state) => {
-  const { done, total, low, high, working } = state;
+  const { done, total, waiting, low, high, working } = state;
   if (done >= total) {
     return `${bar(state)}  ${done} of ${total} tasks done`;
   }
   const parts = [`${bar(state)}  ${done} of ${total} tasks so far`];
+  if (waiting > 0) {
+    parts.push(`${waiting} waiting`);
+  }
   if (high === undefined) {
-    return parts[0];
+    return parts.join(' · ');
   }
   parts.push(`${range(low, high, minutes)} left`);
   if (working) {
@@ -63,7 +71,8 @@ const session = join(folder, 'sessions', `${input?.session_id}`);
 const state = read(`${session}.json`);
 
 const whole = ({ done, total, sessions }) => {
-  const counted = `plan ${done} of ${total}`;
+  const counted =
+    done > 0 ? `plan ${done} of ${total}` : `plan ${total} left`;
   return sessions ? `${counted}, about ${sessions} sessions left` : counted;
 };
 

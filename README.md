@@ -3,7 +3,7 @@
 A Claude Code plugin that adds one row to the status line: how many steps of the session's plan are done, and how long the rest should take.
 
 ```
-██████░░░░ +2 add,  6 of 12 tasks so far · 20 min to 45 min left · done by 14:30 to 14:55
+██████░░░░ +2 add,  6 of 12 tasks so far · 20 to 45 min left · done by 14:30 to 14:55
 ```
 
 The bar is drawn against the plan as it stood when work started. Steps added later show as `+2 add,` after it, so a growing plan doesn't move the bar backwards. Clicking the row opens the list of steps, in terminals that support links.
@@ -32,7 +32,7 @@ The row shows nothing until a plan exists.
 
 ## A plan that runs over several sessions
 
-Put `<!-- plan-progress -->` on a line of its own in the note that holds the plan, and list the plan's steps as Markdown checkboxes.
+Put `<!-- plan-progress -->` on a line of its own in the note that holds the plan. If the note has Markdown checkboxes, those are its steps. If it has none, the steps are the list right under that line, numbered or bulleted, and a step counts as finished when it starts with the word Done.
 
 A session is tied to the first such note Claude reads or edits, and the row gains a second part:
 
@@ -40,7 +40,7 @@ A session is tied to the first such note Claude reads or edits, and the row gain
 ██████░░░░  3 of 5 tasks so far · plan 12 of 30, about 4 sessions left
 ```
 
-"Sessions left" is the steps left divided by the usual number of steps a session ticks in that note. It appears once two earlier sessions have ticked steps there. A session that opens no marked note shows only its own plan.
+"Sessions left" is the steps left divided by the usual number of steps a session finishes in that note, whether it ticks them, marks them Done or removes them. It appears once two earlier sessions have finished steps there. A note where nothing is marked finished yet reads `plan 9 left`. A session that opens no marked note shows only its own plan.
 
 ## How it estimates
 
@@ -50,6 +50,8 @@ The estimate is the average time per finished step, times the steps left. Only t
 - It's shown as a range that comes from how much the finished steps differed. It narrows as more finish.
 - The clock time is shown only while Claude is working, since it slides for as long as Claude waits for you.
 - When a session finishes its plan, the plugin records how many steps the plan started with and ended with. Once three sessions are recorded, the upper end of the range allows for the usual growth.
+
+A step that starts with `(waiting)`, such as `- [ ] (waiting) the review`, is counted and shown as `1 waiting`, and left out of the time estimate, since it takes as long as someone else takes.
 
 The numbers are only as even as the steps. One step that takes ten times longer than the others widens the range for the rest of the session.
 

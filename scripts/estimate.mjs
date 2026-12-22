@@ -25,8 +25,15 @@ const spread = (durations, mean) => {
 const width = ({ deviation, left, finished }) =>
   deviation * Math.sqrt(left + left ** 2 / finished);
 
-export const estimate = ({ done, total, first, durations, history }) => {
-  const left = total - done;
+export const estimate = ({
+  done,
+  total,
+  waiting = 0,
+  first,
+  durations,
+  history,
+}) => {
+  const left = total - done - waiting;
   if (left <= 0 || durations.length < ENOUGH_TASKS) {
     return null;
   }
@@ -34,7 +41,7 @@ export const estimate = ({ done, total, first, durations, history }) => {
   const mean = durations.reduce((sum, duration) => sum + duration, 0) / finished;
   const deviation = spread(durations, mean);
   const expected = Math.round((first ?? total) * growth(history));
-  const most = Math.max(left, expected - done);
+  const most = Math.max(left, expected - done - waiting);
   return {
     low: Math.max(0, left * mean - width({ deviation, left, finished })),
     high: most * mean + width({ deviation, left: most, finished }),

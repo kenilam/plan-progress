@@ -218,6 +218,46 @@ test('the bar is full only when every task is done', () => {
   assert.equal(statusline(), '██████████ +1 add,  3 of 3 tasks done');
 });
 
+test('a task that waits on someone else is counted but not timed', () => {
+  const { hook, tool, plan, state, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  mkdirSync(dirname(plan));
+  writeFileSync(plan, '- [x] a\n- [ ] b\n- [ ] (waiting) the review\n');
+  tool('Write', { file_path: plan }, {});
+  assert.equal(state().waiting, 1);
+  assert.equal(statusline(), '███░░░░░░░  1 of 3 tasks so far · 1 waiting');
+  assert.equal(
+    estimate({
+      total: 3,
+      done: 2,
+      waiting: 1,
+      first: 3,
+      durations: [8, 10, 12].map((minutes) => minutes * MINUTE),
+      history: {},
+    }),
+    null,
+  );
+});
+
+test('a plan note without checkboxes is counted by its list', () => {
+  const { data, hook, tool, statusline } = session();
+  const note = join(data, 'remaining.md');
+  const save = (items) =>
+    writeFileSync(
+      note,
+      `# Left\n\nIntro.\n\n## In order\n\n<!-- plan-progress -->\n\n${items
+        .map((item, index) => `${index + 1}. ${item}`)
+        .join('\n')}\n\n## How to work\n\n- not a step\n`,
+    );
+  hook('SessionStart', { source: 'startup' });
+  save(['**First.** text', 'Second', 'Third']);
+  tool('Read', { file_path: note }, {});
+  assert.equal(statusline(), 'plan 3 left');
+  save(['Done 2026-12-22: first', 'Second', 'Third']);
+  tool('Edit', { file_path: note }, {});
+  assert.equal(statusline(), 'plan 1 of 3');
+});
+
 test('a TodoWrite list is counted whole', () => {
   const { hook, tool, statusline } = session();
   hook('SessionStart', { source: 'startup' });

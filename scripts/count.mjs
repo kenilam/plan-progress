@@ -84,20 +84,42 @@ const safely = (read) => {
   }
 };
 
+const WAITING = /^\(waiting\)/i;
+
 const tally = (items) => ({
   total: items.length,
   done: items.filter(({ done }) => done).length,
+  waiting: items.filter(({ done, waiting }) => !done && waiting).length,
 });
 
-const BOX = /^\s*[-*] \[([ xX])\] /;
+const BOX = /^\s*[-*] \[([ xX])\] (.*)$/;
+const ITEM = /^(?:\d+\.|[-*]) (.*)$/;
+const DONE = /^(?:\*\*)?done\b/i;
 
-export const boxes = (path) => {
-  const lines = safely(() => readFileSync(path, 'utf8').split('\n'));
-  const items = lines
+const boxed = (lines) =>
+  lines
     .map((line) => BOX.exec(line))
     .filter(Boolean)
-    .map(([, mark]) => ({ done: mark !== ' ' }));
-  return tally(items);
+    .map(([, mark, text]) => ({ done: mark !== ' ', waiting: WAITING.test(text) }));
+
+export const boxes = (path) =>
+  tally(boxed(safely(() => readFileSync(path, 'utf8').split('\n'))));
+
+const listed = (lines, marker) => {
+  const after = lines.slice(lines.findIndex((line) => marker.test(line)) + 1);
+  const start = after.findIndex((line) => ITEM.test(line));
+  const rest = start < 0 ? [] : after.slice(start);
+  const end = rest.findIndex((line) => line.startsWith('#'));
+  return (end < 0 ? rest : rest.slice(0, end))
+    .map((line) => ITEM.exec(line))
+    .filter(Boolean)
+    .map(([, text]) => ({ done: DONE.test(text), waiting: WAITING.test(text) }));
+};
+
+export const steps = (path, marker) => {
+  const lines = safely(() => readFileSync(path, 'utf8').split('\n'));
+  const ticked = boxed(lines);
+  return tally(ticked.length ? ticked : listed(lines, marker));
 };
 
 export const usable = ({ name, response }) =>
@@ -114,6 +136,7 @@ export const count = ({ transcript, seen }) => {
   const items = [...tasks.list.values()].map(({ status, subject }) => ({
     subject,
     done: !OPEN.has(status),
+    waiting: WAITING.test(subject ?? ''),
   }));
   return { ...tally(items), first: tasks.first, items, ahead };
 };
