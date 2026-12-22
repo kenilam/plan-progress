@@ -356,6 +356,20 @@ test('the low end is never under the quickest task seen, times the tasks left', 
   assert.equal(low, 5 * MINUTE);
 });
 
+test('a turn that starts without a prompt is timed from its first tool call', () => {
+  const { hook, tool, plan, state } = session();
+  hook('SessionStart', { source: 'startup' });
+  hook('UserPromptSubmit');
+  hook('Stop');
+  assert.equal(state().working, false);
+  mkdirSync(dirname(plan));
+  writeFileSync(plan, '- [ ] a\n');
+  tool('Write', { file_path: plan }, {});
+  assert.equal(state().working, true);
+  hook('Stop');
+  assert.equal(state().working, false);
+});
+
 test('one slow task moves the estimate less than it moves the average', () => {
   const durations = [2, 2, 3, 3, 40].map((minutes) => minutes * MINUTE);
   const { low, typical } = estimate({

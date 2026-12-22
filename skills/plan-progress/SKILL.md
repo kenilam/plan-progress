@@ -19,7 +19,7 @@ When a request takes more than one step:
 3. Mark a step done as soon as it's done, one at a time. Don't save the updates for the end of the turn.
 4. When the work turns up a step you didn't plan for, add it at once. Remove a step you no longer need.
 5. A question you need the user to answer is a step too. When the work runs on questions, such as a design interview or a skill that poses problems one at a time, write one step for each question you expect to ask, before you ask the first. Tick a question when the user has answered it. If you can't know how many there will be, write your best count, and add or remove steps as it changes.
-6. A step that only waits on someone else, such as a review, a deploy or a reply, starts with `(waiting)`: `- [ ] (waiting) the review`. It's counted, and left out of the time estimate.
+6. A step that only waits, on someone else or on a long run of your own, starts with `(waiting)`: `- [ ] (waiting) the review`, `- [ ] (waiting) the 30 minute training check`. A review, a deploy, a reply and a background command that runs for minutes while you are idle are all waits. It's counted, and left out of the time estimate, which covers only the time you are working.
 
 A request you can finish in one step needs no plan.
 

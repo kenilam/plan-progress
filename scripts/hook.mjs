@@ -267,6 +267,11 @@ const state = read(paths.state, {
   durations: [],
   seen: [],
 });
-const next = EVENTS[event.hook_event_name](state, Date.now());
+const now = Date.now();
+const woken =
+  event.tool_name && state.workingSince === null
+    ? { ...state, workingSince: now }
+    : state;
+const next = EVENTS[event.hook_event_name](woken, now);
 
 write(paths.state, { ...next, working: next.workingSince !== null });
