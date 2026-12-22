@@ -42,8 +42,22 @@ const range = (low, high, format) => {
   return `${short ? from.slice(0, -unit.length) : from} to ${to}`;
 };
 
+const running = ({ workMs, workingSince, mark }) =>
+  workMs + (workingSince ? Date.now() - workingSince : 0) - mark;
+
+const left = (state) => {
+  const { low, high, typical } = state;
+  if (high === undefined || typical === undefined) {
+    return { low, high };
+  }
+  const spent = Math.min(Math.max(0, running(state)), typical);
+  const over = Math.max(0, running(state) - typical);
+  return { low: Math.max(0, low - spent), high: high - spent + over };
+};
+
 const line = (state) => {
-  const { done, total, waiting, low, high, working } = state;
+  const { done, total, waiting, working } = state;
+  const { low, high } = left(state);
   if (done >= total) {
     return `✓  ${done} of ${total} tasks done`;
   }

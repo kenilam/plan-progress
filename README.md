@@ -46,7 +46,7 @@ A session is tied to the first such note Claude reads or edits, and the row gain
 
 ## How it estimates
 
-The estimate is the average time per finished step, times the steps left. Only the time Claude is working counts; time it spends waiting for you doesn't.
+The estimate is the typical time per finished step, times the steps left. Typical means the median, so one slow step doesn't drag the rest. The time the open step has already run comes off the estimate, and once it has run longer than a typical step the upper end grows with it. Only the time Claude is working counts; time it spends waiting for you doesn't.
 
 - Until three steps are done there's no estimate, only the count.
 - It's shown as a range that comes from how much the finished steps differed. It narrows as more finish.
@@ -56,6 +56,10 @@ The estimate is the average time per finished step, times the steps left. Only t
 A step that starts with `(waiting)`, such as `- [ ] (waiting) the review`, is counted and shown as `1 waiting`, and left out of the time estimate, since it takes as long as someone else takes.
 
 The numbers are only as even as the steps. One step that takes ten times longer than the others widens the range for the rest of the session.
+
+## How close the estimates are
+
+Each estimate the row shows is kept until its plan finishes, then scored against the working time the rest of the plan took. `/plan-progress:accuracy` prints how many real times fell inside the range, how many finished sooner or later, and how the range compares with the real time. A plan that never finishes isn't scored.
 
 ## Ask for a feature or report a fault
 

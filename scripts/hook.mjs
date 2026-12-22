@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -22,6 +23,7 @@ const paths = {
   list: join(sessions, `${event.session_id}.md`),
   history: join(data, 'history.json'),
   plans: join(data, 'plans.json'),
+  accuracy: join(data, 'accuracy.jsonl'),
 };
 
 const read = (path, fallback) => {
@@ -57,15 +59,39 @@ const timed = (state, tasks, now) => {
 const counted = (state, tasks, now) => {
   const next = { ...timed(state, tasks, now), ...tasks };
   const history = read(paths.history, {});
-  if (next.total > 0 && next.done === next.total) {
+  const finished = next.total > 0 && next.done === next.total;
+  if (finished) {
     history[event.session_id] = {
       first: next.first ?? next.total,
       final: next.total,
     };
     write(paths.history, history);
   }
-  const { low, high } = estimate({ ...next, history }) ?? {};
-  return { ...next, low, high };
+  const { low, high, typical } = estimate({ ...next, history }) ?? {};
+  const work = worked(state, now);
+  const earlier = state.predictions ?? [];
+  const moved = tasks.done !== state.done || tasks.total !== state.total;
+  const predictions =
+    moved && high !== undefined
+      ? [...earlier, { at: work, done: next.done, total: next.total, low, high }]
+      : earlier;
+  if (finished && predictions.length > 0) {
+    const scored = predictions.map((prediction) => ({
+      ...prediction,
+      actual: work - prediction.at,
+    }));
+    appendFileSync(
+      paths.accuracy,
+      `${JSON.stringify({ session: event.session_id, predictions: scored })}\n`,
+    );
+  }
+  return {
+    ...next,
+    low,
+    high,
+    typical,
+    predictions: finished ? [] : predictions,
+  };
 };
 
 const fromTasks = (state, now) => {
@@ -99,7 +125,7 @@ const fromFile = (state, now) => {
   const { total, done, waiting } = boxes(state.plan);
   const from =
     done === 0 && state.done > 0
-      ? { ...state, done: 0, total: 0, first: null, mark: null, durations: [] }
+      ? { ...state, done: 0, total: 0, first: null, mark: null, durations: [], predictions: [] }
       : state;
   const first = from.first ?? (done > 0 ? from.total || total : null);
   return counted(from, { total, done, waiting, first }, now);

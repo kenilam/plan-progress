@@ -16,10 +16,26 @@ export const growth = (history) => {
   return ratios.length < ENOUGH_SESSIONS ? 1 : median(ratios);
 };
 
-const spread = (durations, mean) => {
-  const squares = durations.map((duration) => (duration - mean) ** 2);
-  const sum = squares.reduce((total, square) => total + square, 0);
-  return Math.sqrt(sum / (durations.length - 1));
+const SIGMAS_PER_QUARTILE_RANGE = 1.349;
+
+const quartile = (values, share) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const position = (sorted.length - 1) * share;
+  const under = Math.floor(position);
+  const over = Math.ceil(position);
+  return sorted[under] + (sorted[over] - sorted[under]) * (position - under);
+};
+
+const SIGMAS_PER_MIDDLE_DISTANCE = 1.4826;
+
+const spread = (durations) => {
+  const typical = median(durations);
+  const distances = durations.map((duration) => Math.abs(duration - typical));
+  const quartiles = quartile(durations, 0.75) - quartile(durations, 0.25);
+  return Math.max(
+    median(distances) * SIGMAS_PER_MIDDLE_DISTANCE,
+    quartiles / SIGMAS_PER_QUARTILE_RANGE,
+  );
 };
 
 const width = ({ deviation, left, finished }) =>
@@ -38,12 +54,13 @@ export const estimate = ({
     return null;
   }
   const finished = durations.length;
-  const mean = durations.reduce((sum, duration) => sum + duration, 0) / finished;
-  const deviation = spread(durations, mean);
+  const typical = median(durations);
+  const deviation = spread(durations);
   const expected = Math.round((first ?? total) * growth(history));
   const most = Math.max(left, expected - done - waiting);
   return {
-    low: Math.max(0, left * mean - width({ deviation, left, finished })),
-    high: most * mean + width({ deviation, left: most, finished }),
+    low: Math.max(0, left * typical - width({ deviation, left, finished })),
+    high: most * typical + width({ deviation, left: most, finished }),
+    typical,
   };
 };

@@ -344,6 +344,78 @@ test('no estimate before three tasks are done, then a range', () => {
   assert.ok(six.high - six.low < three.high - three.low);
 });
 
+test('one slow task moves the estimate less than it moves the average', () => {
+  const durations = [2, 2, 3, 3, 40].map((minutes) => minutes * MINUTE);
+  const { low, typical } = estimate({
+    total: 10,
+    first: 10,
+    done: 5,
+    durations,
+    history: {},
+  });
+  assert.equal(typical, 3 * MINUTE);
+  assert.ok(low < 5 * 3 * MINUTE);
+});
+
+test('the time the open task has run comes off the estimate, then adds to it', () => {
+  const { data, hook, tool, plan, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  mkdirSync(dirname(plan));
+  writeFileSync(plan, '- [ ] a\n');
+  tool('Write', { file_path: plan }, {});
+  const path = join(data, 'sessions', 'one.json');
+  const shown = (running) => {
+    writeFileSync(
+      path,
+      JSON.stringify({
+        done: 3,
+        total: 6,
+        first: 6,
+        plan,
+        low: 20 * MINUTE,
+        high: 40 * MINUTE,
+        typical: 10 * MINUTE,
+        workMs: running * MINUTE,
+        workingSince: null,
+        mark: 0,
+      }),
+    );
+    return statusline();
+  };
+  assert.match(shown(0), /20 to 40 min left/);
+  assert.match(shown(6), /14 to 34 min left/);
+  assert.match(shown(25), /10 to 45 min left/);
+});
+
+test('estimates are scored when the plan finishes', () => {
+  const { data, hook, tool, plan, state } = session();
+  hook('SessionStart', { source: 'startup' });
+  mkdirSync(dirname(plan));
+  const save = (done) => {
+    const lines = [0, 1, 2, 3, 4].map(
+      (step) => `- [${step < done ? 'x' : ' '}] step ${step}`,
+    );
+    writeFileSync(plan, `${lines.join('\n')}\n`);
+    tool('Write', { file_path: plan }, {});
+  };
+  [0, 1, 2, 3, 4].forEach(save);
+  assert.equal(state().predictions.length, 2);
+  save(5);
+  assert.deepEqual(state().predictions, []);
+  const [scored] = readFileSync(join(data, 'accuracy.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.equal(scored.predictions.length, 2);
+  assert.ok(scored.predictions.every(({ actual }) => actual >= 0));
+  const report = execFileSync(
+    'node',
+    [join(root, 'scripts', 'accuracy.mjs'), data],
+    { encoding: 'utf8' },
+  );
+  assert.match(report, /2 estimates from 1 finished plans/);
+});
+
 test('past sessions that grew stretch only the upper end', () => {
   const now = {
     total: 8,
