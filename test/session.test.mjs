@@ -80,7 +80,7 @@ const session = () => {
         input: JSON.stringify({ session_id: 'one' }),
         encoding: 'utf8',
       })
-        .replace(/\u001b\]8;;[^\u001b]*\u001b\\/g, '')
+        .replace(/\u001b\]8;;[^\u001b]*\u001b\\|\u001b\[[\d;]*m/g, '')
         .trim(),
     setup: () => run('setup.mjs', {}, [data]),
   };
@@ -215,7 +215,7 @@ test('the bar is full only when every task is done', () => {
   save('- [x] a\n- [x] b\n- [ ] c\n');
   assert.equal(statusline(), '█████████░ +1 add,  2 of 3 tasks so far');
   save('- [x] a\n- [x] b\n- [x] c\n');
-  assert.equal(statusline(), '\u001b[32m✓\u001b[39m  3 of 3 tasks done');
+  assert.equal(statusline(), '✓  3 of 3 tasks done');
 });
 
 test('a task that waits on someone else is counted but not timed', () => {
@@ -344,6 +344,18 @@ test('no estimate before three tasks are done, then a range', () => {
   assert.ok(six.high - six.low < three.high - three.low);
 });
 
+test('the low end is never under the quickest task seen, times the tasks left', () => {
+  const durations = [1, 5, 12].map((minutes) => minutes * MINUTE);
+  const { low } = estimate({
+    total: 8,
+    first: 8,
+    done: 3,
+    durations,
+    history: {},
+  });
+  assert.equal(low, 5 * MINUTE);
+});
+
 test('one slow task moves the estimate less than it moves the average', () => {
   const durations = [2, 2, 3, 3, 40].map((minutes) => minutes * MINUTE);
   const { low, typical } = estimate({
@@ -448,7 +460,10 @@ test('setup keeps an existing status line and can run twice', () => {
     input: JSON.stringify({ session_id: 'one' }),
     encoding: 'utf8',
   });
-  assert.match(shown, /^theirs\n.*░░░░░░░░░░  0 of 1 tasks so far/);
+  assert.match(
+    shown.replace(/\u001b\[[\d;]*m/g, ''),
+    /^theirs\n.*░░░░░░░░░░  0 of 1 tasks so far/,
+  );
   writeFileSync(join(data, 'statusline.mjs'), '');
   execFileSync('rm', [join(data, 'statusline.mjs')]);
   const after = execFileSync('sh', ['-c', statusLine.command], {

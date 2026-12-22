@@ -2,7 +2,6 @@ import { expect, test } from 'claude-code/testing'
 
 const PLAN = '/work/.plan-progress/one.md'
 const TASKS = '# Plan\n\n- [x] Read the code\n- [ ] Write the fix\n'
-const ROW = '█████░░░░░  1 of 2 tasks so far\n'
 
 const PANE = {
   plugin: 'plan-progress',
@@ -33,13 +32,14 @@ test('the task list ticks finished tasks and opens one at its line', async ($, o
     return {
       value: {
         exitCode: 0,
-        stdout: ROW,
+        stdout: '',
         stderr: '',
         isStdoutTruncated: false,
         isStderrTruncated: false,
       },
     }
   })
+  on('command.register', () => ({ value: { command: 'plan-tasks' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
   await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })

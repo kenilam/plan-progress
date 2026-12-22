@@ -1,9 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const CELLS = 10;
 const MINUTE = 60_000;
+const GREEN = '\u001b[32m';
+const DIM = '\u001b[2m';
+const PLAIN = '\u001b[22;39m';
 
 const read = (path) => {
   try {
@@ -18,7 +21,7 @@ const bar = ({ done, total, first }) => {
   const share = Math.round((Math.min(done, planned) / planned) * CELLS);
   const filled = done < total ? Math.min(share, CELLS - 1) : CELLS;
   const added = total - planned;
-  const cells = '█'.repeat(filled) + '░'.repeat(CELLS - filled);
+  const cells = `${GREEN}${'█'.repeat(filled)}${DIM}${'░'.repeat(CELLS - filled)}${PLAIN}`;
   return added > 0 ? `${cells} +${added} add,` : cells;
 };
 
@@ -59,7 +62,7 @@ const line = (state) => {
   const { done, total, waiting, working } = state;
   const { low, high } = left(state);
   if (done >= total) {
-    return `✓  ${done} of ${total} tasks done`;
+    return `${GREEN}✓${PLAIN}  ${done} of ${total} tasks done`;
   }
   const parts = [`${bar(state)}  ${done} of ${total} tasks so far`];
   if (waiting > 0) {
@@ -95,13 +98,6 @@ const rows = [
   state?.note?.total > 0 ? linked(whole(state.note), state.note.path) : null,
 ].filter(Boolean);
 
-const text = rows.join(' · ');
-const banded = existsSync(`${session}.band`);
-
-if (input?.band && rows.length) {
-  console.log(text.replace(/\u001b\]8;;[^\u001b]*\u001b\\/g, ''));
-}
-
-if (!input?.band && !banded && rows.length) {
-  console.log(text.replace('✓', '\u001b[32m✓\u001b[39m'));
+if (rows.length) {
+  console.log(rows.join(' · '));
 }

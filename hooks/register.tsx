@@ -6,14 +6,12 @@ import type { Progress, Task } from '../types'
 const PANE = 'tasks'
 const DATA = '.claude/plugins/data/plan-progress-plan-progress'
 const BOX = /^\s*[-*] \[([ xX])\] (.*)$/
-const BAR = /^(✓|█*)(░*)(.*)$/
-const LINK = /\u001b\]8;;[^\u001b]*\u001b\\/g
 const PLAN_TOOLS = ['Write', 'Edit', 'MultiEdit', 'TaskCreate', 'TaskUpdate', 'TodoWrite']
 
 const progress = atom(
   { plugin: 'plan-progress', key: 'progress' } as const,
   null,
-  { shape: 'progress-1' },
+  { shape: 'progress-2' },
 )
 
 const listed = (text: string): Task[] =>
@@ -30,13 +28,9 @@ const load = async ($: EngineInterface): Promise<Progress | null> => {
 
   try {
     const state = JSON.parse(await $.fs.read(`${folder}/sessions/${id}.json`))
-    await $.process.run(['touch', `${folder}/sessions/${id}.band`])
-    const shown = await $.process.run(['node', `${folder}/statusline.mjs`], {
-      stdin: JSON.stringify({ session_id: id, band: true }),
-    })
     const tasks = listed(await $.fs.read(state.plan))
 
-    return { row: shown.stdout.replace(LINK, '').trim(), plan: state.plan, tasks }
+    return { plan: state.plan, tasks }
   } catch {
     return null
   }
@@ -59,6 +53,10 @@ const drill = async ($: EngineInterface, plan: string, task: Task) => {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'plan-tasks',
+      description: "Show this session's tasks, with a tick on each finished one",
+    })
     await refresh($)
 
     return next(e)
@@ -80,38 +78,19 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const now = await read($, progress)
+  on('command.run', { command: 'plan-tasks' }, async $ => {
+    await refresh($)
+    const opened = await $.ui
+      .open({
+        id: PANE,
+        title: 'Tasks',
+        focus: true,
+        closeOnEscape: true,
+        placement: 'full',
+      })
+      .catch(() => null)
 
-    if (e.props.hasSurvey || now === null || now.row === '') {
-      return next(e)
-    }
-
-    const { Button, Text } = $.ui.resolve(e)
-    const [, filled = '', left = '', words = now.row] = BAR.exec(now.row) ?? []
-
-    return (
-      <Button
-        key="row"
-        plain
-        label="Open the task list"
-        onPress={() =>
-          $.ui.open({
-            id: PANE,
-            title: 'Tasks',
-            focus: true,
-            closeOnEscape: true,
-            placement: 'full',
-          })
-        }
-      >
-        <Text color="success">{filled}</Text>
-        <Text color="success" dimColor>
-          {left}
-        </Text>
-        {words}
-      </Button>
-    )
+    return { text: opened?.isPlaced ? 'Task list opened.' : 'The task list could not open here.' }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

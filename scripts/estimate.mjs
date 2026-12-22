@@ -61,7 +61,10 @@ export const estimate = ({
   const expected = Math.round((first ?? total) * growth(history));
   const most = Math.max(left, expected - done - waiting);
   return {
-    low: Math.max(0, left * typical - width({ deviation, left, finished })),
+    low: Math.max(
+      left * Math.min(...durations),
+      left * typical - width({ deviation, left, finished }),
+    ),
     high: most * typical + width({ deviation, left: most, finished }),
     typical,
   };
