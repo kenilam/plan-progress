@@ -49,6 +49,7 @@ A session is tied to the first such note Claude reads or edits, and the row gain
 The estimate is the typical time per finished step, times the steps left. Typical means the median, so one slow step doesn't drag the rest. The time the open step has already run comes off the estimate, and once it has run longer than a typical step the upper end grows with it. Only the time Claude is working counts; time it spends waiting for you doesn't.
 
 - Until three steps are done there's no estimate, only the count.
+- Steps marked done together are timed as one reading of the pace, since their own times can't be told apart. Claude is reminded once to mark each step as it finishes.
 - It's shown as a range that comes from how much the finished steps differed. It narrows as more finish.
 - The clock time is shown only while Claude is working, since it slides for as long as Claude waits for you.
 - When a session finishes its plan, the plugin records how many steps the plan started with and ended with. Once three sessions are recorded, the upper end of the range allows for the usual growth.

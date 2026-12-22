@@ -52,7 +52,7 @@ const timed = (state, tasks, now) => {
   return {
     ...state,
     mark: work,
-    durations: [...state.durations, ...Array(finished).fill(each)],
+    durations: [...state.durations, each],
   };
 };
 
@@ -274,4 +274,23 @@ const woken =
     : state;
 const next = EVENTS[event.hook_event_name](woken, now);
 
-write(paths.state, { ...next, working: next.workingSince !== null });
+const together = state.total > 0 ? next.done - state.done : 0;
+const reminds =
+  event.hook_event_name === 'PostToolUse' && together > 1 && !state.reminded;
+
+write(paths.state, {
+  ...next,
+  working: next.workingSince !== null,
+  reminded: state.reminded || reminds,
+});
+
+if (reminds) {
+  console.log(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUse',
+        additionalContext: `plan-progress: ${together} steps were marked done at once, so their times can't be told apart. From here, mark each step done right after it is finished, before starting the next.`,
+      },
+    }),
+  );
+}

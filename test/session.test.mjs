@@ -370,6 +370,25 @@ test('a turn that starts without a prompt is timed from its first tool call', ()
   assert.equal(state().working, false);
 });
 
+test('steps ticked together are timed as one and bring one reminder', () => {
+  const { hook, tool, plan, state } = session();
+  hook('SessionStart', { source: 'startup' });
+  mkdirSync(dirname(plan));
+  const save = (text) => {
+    writeFileSync(plan, text);
+    return tool('Write', { file_path: plan }, {});
+  };
+  assert.equal(save('- [ ] a\n- [ ] b\n- [ ] c\n- [ ] d\n'), '');
+  assert.equal(save('- [x] a\n- [ ] b\n- [ ] c\n- [ ] d\n'), '');
+  const said = JSON.parse(save('- [x] a\n- [x] b\n- [x] c\n- [ ] d\n'));
+  assert.match(
+    said.hookSpecificOutput.additionalContext,
+    /2 steps were marked done at once/,
+  );
+  assert.equal(state().durations.length, 2);
+  assert.equal(save('- [x] a\n- [x] b\n- [x] c\n- [x] d\n'), '');
+});
+
 test('one slow task moves the estimate less than it moves the average', () => {
   const durations = [2, 2, 3, 3, 40].map((minutes) => minutes * MINUTE);
   const { low, typical } = estimate({
