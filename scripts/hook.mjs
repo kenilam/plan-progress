@@ -195,7 +195,16 @@ const TOOLS = {
   Write: touched,
   Edit: touched,
   MultiEdit: touched,
-  Bash: (state) => state,
+  Bash: (state) =>
+    event.tool_response?.backgroundTaskId
+      ? {
+          ...state,
+          background: [
+            ...(state.background ?? []),
+            event.tool_response.backgroundTaskId,
+          ],
+        }
+      : state,
 };
 
 const UNPLANNED_CALLS = 4;
@@ -242,8 +251,17 @@ const load = (state, now) => {
   return { ...state, plan };
 };
 
+const running = (ids) => {
+  if (ids.length === 0) {
+    return ids;
+  }
+  const transcript = readFileSync(event.transcript_path, 'utf8');
+  return ids.filter((id) => !transcript.includes(`<task-id>${id}</task-id>`));
+};
+
 const stop = (state, now) => ({
   ...noted(fromFile(state, now)),
+  background: running(state.background ?? []),
   workMs: worked(state, now),
   workingSince: null,
 });

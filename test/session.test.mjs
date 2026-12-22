@@ -450,6 +450,27 @@ test('a turn that works without a plan says so and is nudged once', () => {
   assert.equal(statusline(), '');
 });
 
+test('a turn that ends with a background command running says so, with no estimate', () => {
+  const { data, hook, tool, create, update, statusline } = session();
+  hook('SessionStart', { source: 'startup' });
+  hook('UserPromptSubmit');
+  [1, 2, 3, 4, 5].forEach((id) => create(`${id}`));
+  [1, 2, 3, 4].forEach((id) => update(`${id}`, 'completed'));
+  tool('Bash', { command: 'train' }, { backgroundTaskId: 'run1' });
+  hook('Stop');
+  assert.equal(
+    statusline(),
+    '████████░░  4 of 5 tasks · a background command is still running',
+  );
+  appendFileSync(
+    join(data, 'transcript.jsonl'),
+    `${JSON.stringify({ message: { content: '<task-notification><task-id>run1</task-id></task-notification>' } })}\n`,
+  );
+  tool('Read', { file_path: join(data, 'nothing') }, {});
+  hook('Stop');
+  assert.match(statusline(), /4 of 5 tasks · .*min left$/);
+});
+
 test('one slow task moves the estimate less than it moves the average', () => {
   const durations = [2, 2, 3, 3, 40].map((minutes) => minutes * MINUTE);
   const { low, typical } = estimate({

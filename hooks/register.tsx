@@ -17,6 +17,9 @@ const FRAMES = '◐◓◑◒'
 const SPINNER = /[◐◓◑◒] /
 const PREFIX = /^\((?:failed|waiting)\)\s*/i
 const TICK = 180
+const STALE = 60_000
+const DONE_BY = / · done by [^\u001b·\n]*/
+const shown = { text: '', at: 0 }
 const INVERSE = '\u001b[7m'
 const UPRIGHT = '\u001b[27m'
 const LEAVES = ['escape', 'up']
@@ -206,6 +209,12 @@ export const register: Register = on => {
       return next(e)
     }
 
+    if (text !== shown.text) {
+      shown.text = text
+      shown.at = Date.now()
+    }
+
+    const isStale = Date.now() - shown.at > STALE
     const glyph = e.props.isWorking ? `${FRAMES[(await read($, frame)) % FRAMES.length]} ` : ''
     const isLit = await read($, isFocused)
     const drawn = text
@@ -215,7 +224,8 @@ export const register: Register = on => {
           return line
         }
 
-        const turned = line.replace(SPINNER, '').replace(BAR_START, `${glyph}${BAR_START}`)
+        const timed = isStale ? line.replace(DONE_BY, '') : line
+        const turned = timed.replace(SPINNER, '').replace(BAR_START, `${glyph}${BAR_START}`)
 
         return isLit ? `${turned.replace(BAR_END, `${BAR_END}${INVERSE}`)}${UPRIGHT}` : turned
       })

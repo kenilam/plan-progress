@@ -81,6 +81,10 @@ const line = (state) => {
   if (waiting > 0) {
     parts.push(`${waiting} waiting`);
   }
+  if (!working && state.background?.length > 0) {
+    parts.push('a background command is still running');
+    return parts.join(' · ');
+  }
   if (high === undefined) {
     return parts.join(' · ');
   }
