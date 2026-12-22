@@ -40,7 +40,7 @@ const worked = (state, now) =>
 const timed = (state, tasks, now) => {
   const work = worked(state, now);
   if (state.mark === null) {
-    return tasks.first === null ? state : { ...state, mark: work };
+    return tasks.total > 0 ? { ...state, mark: work } : state;
   }
   const finished = tasks.done - state.done;
   if (finished <= 0) {
@@ -99,7 +99,7 @@ const fromFile = (state, now) => {
   const { total, done, waiting } = boxes(state.plan);
   const from =
     done === 0 && state.done > 0
-      ? { ...state, done: 0, total: 0, first: null, mark: null }
+      ? { ...state, done: 0, total: 0, first: null, mark: null, durations: [] }
       : state;
   const first = from.first ?? (done > 0 ? from.total || total : null);
   return counted(from, { total, done, waiting, first }, now);
