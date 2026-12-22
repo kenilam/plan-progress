@@ -52,7 +52,7 @@ test('the task list ticks finished tasks and opens one at its line', async ($, o
   expect(done?.text).toBe('✓ Read the code')
   expect(open?.text).toBe('▸ Write the fix')
   expect((await ui.find({ type: 'Button', key: 'task:5' }))?.text).toBe(
-    '✗ (failed) Run the tests: blocked',
+    '✗ Run the tests: blocked',
   )
 
   await ui.press({ key: 'task:4' })

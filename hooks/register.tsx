@@ -12,9 +12,16 @@ const PLAN_TOOLS = ['Write', 'Edit', 'MultiEdit', 'TaskCreate', 'TaskUpdate', 'T
 
 const ROW = /\d+ of \d+ tasks/
 const BAR_END = '\u001b[22;39m'
+const BAR_START = '\u001b[32m'
+const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+const SPINNER = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /
+const PREFIX = /^\((?:failed|waiting)\)\s*/i
+const TICK = 120
 const INVERSE = '\u001b[7m'
 const UPRIGHT = '\u001b[27m'
 const LEAVES = ['escape', 'up']
+
+const frame = atom({ plugin: 'plan-progress', key: 'frame' } as const, 0)
 
 const isFocused = atom({ plugin: 'plan-progress', key: 'isFocused' } as const, false)
 
@@ -76,7 +83,7 @@ const drill = async ($: EngineInterface, plan: string, task: Task) => {
   }
 }
 
-const mark = (task: Task, isNext: boolean) => {
+const mark = (task: Task, running: string | null) => {
   if (task.isDone) {
     return '✓'
   }
@@ -85,7 +92,24 @@ const mark = (task: Task, isNext: boolean) => {
     return '✗'
   }
 
-  return isNext ? '▸' : '□'
+  if (task.isWaiting) {
+    return '◷'
+  }
+
+  return running ?? '□'
+}
+
+const COLOURS = { '✓': 'success', '✗': 'error', '◷': 'warning', '□': 'inactive' } as const
+
+const turning: { timer: { cancel: () => void } | null } = { timer: null }
+
+const spin = ($: EngineInterface) => {
+  turning.timer ??= $.clock.every(TICK, () => void update($, frame, at => at + 1))
+}
+
+const rest = () => {
+  turning.timer?.cancel()
+  turning.timer = null
 }
 
 const show = ($: EngineInterface) =>
@@ -101,6 +125,11 @@ const show = ($: EngineInterface) =>
 
 export const register: Register = on => {
   let focused = false
+  on('prompt.submit', ($, e, next) => {
+    spin($)
+
+    return next(e)
+  })
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -113,6 +142,7 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
+    spin($)
     const ran = await next(e)
 
     if (PLAN_TOOLS.includes(e.tool)) {
@@ -123,6 +153,7 @@ export const register: Register = on => {
   })
 
   on('turn.complete', async ($, e, next) => {
+    rest()
     await refresh($)
 
     return next(e)
@@ -171,18 +202,26 @@ export const register: Register = on => {
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     const text = e.props.text
 
-    if (text === null || !(await read($, isFocused))) {
+    if (text === null || !ROW.test(text)) {
       return next(e)
     }
 
-    const lit = text
+    const glyph = e.props.isWorking ? `${FRAMES[(await read($, frame)) % FRAMES.length]} ` : ''
+    const isLit = await read($, isFocused)
+    const drawn = text
       .split('\n')
-      .map(line =>
-        ROW.test(line) ? `${line.replace(BAR_END, `${BAR_END}${INVERSE}`)}${UPRIGHT}` : line,
-      )
+      .map(line => {
+        if (!ROW.test(line)) {
+          return line
+        }
+
+        const turned = line.replace(SPINNER, '').replace(BAR_START, `${glyph}${BAR_START}`)
+
+        return isLit ? `${turned.replace(BAR_END, `${BAR_END}${INVERSE}`)}${UPRIGHT}` : turned
+      })
       .join('\n')
 
-    return next({ ...e, props: { ...e.props, text: lit } })
+    return next({ ...e, props: { ...e.props, text: drawn } })
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
@@ -194,6 +233,7 @@ export const register: Register = on => {
     )
     const first = Math.max(open, 0)
     const plan = now?.plan ?? ''
+    const running = turning.timer ? FRAMES[(await read($, frame)) % FRAMES.length] ?? '▸' : '▸'
 
     return (
       <Box flexDirection="column">
@@ -206,10 +246,10 @@ export const register: Register = on => {
             autoFocus={index === first ? true : undefined}
             onPress={() => drill($, plan, task)}
           >
-            <Text color={task.isFailed ? 'error' : 'success'}>
-              {mark(task, index === open)}
+            <Text color={COLOURS[mark(task, null) as keyof typeof COLOURS]}>
+              {mark(task, index === open ? running : null)}
             </Text>{' '}
-            {task.text}
+            {task.text.replace(PREFIX, '')}
           </Button>
         ))}
         <Text dimColor>
