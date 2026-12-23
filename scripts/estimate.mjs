@@ -18,7 +18,7 @@ export const growth = (history) => {
 
 const SIGMAS_PER_QUARTILE_RANGE = 1.349;
 
-const quartile = (values, share) => {
+const quantile = (values, share) => {
   const sorted = [...values].sort((a, b) => a - b);
   const position = (sorted.length - 1) * share;
   const under = Math.floor(position);
@@ -31,7 +31,7 @@ const SIGMAS_PER_MIDDLE_DISTANCE = 1.4826;
 const spread = (durations) => {
   const typical = median(durations);
   const distances = durations.map((duration) => Math.abs(duration - typical));
-  const quartiles = quartile(durations, 0.75) - quartile(durations, 0.25);
+  const quartiles = quantile(durations, 0.75) - quantile(durations, 0.25);
   return Math.max(
     median(distances) * SIGMAS_PER_MIDDLE_DISTANCE,
     quartiles / SIGMAS_PER_QUARTILE_RANGE,
@@ -43,6 +43,29 @@ const SIGMAS_FOR_NINE_IN_TEN = 1.645;
 const width = ({ deviation, left, finished }) =>
   SIGMAS_FOR_NINE_IN_TEN * deviation * Math.sqrt(left + left ** 2 / finished);
 
+const EIGHT_IN_TEN = 0.8;
+
+const needed = ({ low, high, actual }) =>
+  Math.abs(actual - (low + high) / 2) / ((high - low) / 2);
+
+export const stretch = (record) => {
+  const plans = record
+    .map(({ predictions }) =>
+      predictions
+        .map(({ computed, actual, low, high }) => ({
+          ...(computed ?? { low, high }),
+          actual,
+        }))
+        .filter(({ low, high, actual }) => high > low && actual > 0)
+        .map(needed),
+    )
+    .filter((ratios) => ratios.length > 0)
+    .map(median);
+  return plans.length < ENOUGH_SESSIONS
+    ? 1
+    : Math.max(1, quantile(plans, EIGHT_IN_TEN));
+};
+
 export const estimate = ({
   done,
   total,
@@ -51,6 +74,7 @@ export const estimate = ({
   first,
   durations,
   history,
+  record = [],
 }) => {
   const left = total - done - waiting - failed;
   if (left <= 0 || durations.length < ENOUGH_TASKS) {
@@ -61,12 +85,19 @@ export const estimate = ({
   const deviation = spread(durations);
   const expected = Math.round((first ?? total) * growth(history));
   const most = Math.max(left, expected - done - waiting - failed);
-  return {
+  const computed = {
     low: Math.max(
       left * Math.min(...durations),
       left * typical - width({ deviation, left, finished }),
     ),
     high: most * typical + width({ deviation, left: most, finished }),
+  };
+  const middle = (computed.low + computed.high) / 2;
+  const reach = ((computed.high - computed.low) / 2) * stretch(record);
+  return {
+    low: Math.max(0, middle - reach),
+    high: middle + reach,
     typical,
+    computed,
   };
 };

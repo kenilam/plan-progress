@@ -55,6 +55,7 @@ The estimate is the typical time per finished step, times the steps left. Typica
 - It's shown as a range that comes from how much the finished steps differed. It narrows as more finish.
 - The clock time is shown only while Claude is working, since it slides for as long as Claude waits for you.
 - When a session finishes its plan, the plugin records how many steps the plan started with and ended with. Once three sessions are recorded, the upper end of the range allows for the usual growth.
+- Once three plans have been scored, the range is widened by what past ranges needed to hold the real time, so that it holds about eight times in ten. A plan counts once however many estimates it had, so one plan with a very long step doesn't set the width.
 
 A step that starts with `(waiting)`, such as `- [ ] (waiting) the review`, is counted and shown as `1 waiting`, and left out of the time estimate, since it takes as long as someone else takes. A step Claude tried and couldn't finish starts with `(failed)` and stays unticked. The row shows `1 failed` in red, the task list marks it with a cross, and it's left out of the estimate. While Claude is working, a spinner turns at the start of the row.
 
@@ -65,6 +66,12 @@ The numbers are only as even as the steps. One step that takes ten times longer 
 ## How close the estimates are
 
 Each estimate the row shows is kept until its plan finishes, then scored against the working time the rest of the plan took. `/plan-progress:accuracy` prints how many real times fell inside the range, how many finished sooner or later, and how the range compares with the real time. A plan that never finishes isn't scored.
+
+The first range was built to hold the real time nine times in ten. Scored on 23 estimates from 7 finished plans, it held 10 of them. Eight of the 13 misses were near, with the real time within a third of one end of the range. Four more came from one plan where a single step ran about 50 minutes and the others about one.
+
+So the range is now widened by what that record says it needed. For each scored estimate the plugin works out how far its range had to stretch about its middle to hold the real time, takes the middle of those for each plan, and widens new ranges by the stretch eight plans in ten needed. On the same record that is 1.59 times as wide, and 16 of the 23 fall inside. The four from the plan with the long step still don't, and no width that leaves the row readable would hold them.
+
+The range from before the widening is kept beside the one shown, and the stretch is worked out from that one. If it were worked out from the range shown, a widened row would look right, the stretch would fall back to nothing, and the misses would return.
 
 ## Ask for a feature or report a fault
 

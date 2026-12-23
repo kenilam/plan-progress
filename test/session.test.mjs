@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { estimate } from '../scripts/estimate.mjs';
+import { estimate, stretch } from '../scripts/estimate.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const MINUTE = 60_000;
@@ -555,6 +555,71 @@ test('past sessions that grew stretch only the upper end', () => {
   const stretched = estimate({ ...now, history: { a: grew, b: grew, c: grew } });
   assert.equal(stretched.low, plain.low);
   assert.ok(stretched.high > plain.high);
+});
+
+test('past plans that fell outside their ranges widen the range', () => {
+  const now = {
+    total: 8,
+    first: 8,
+    done: 3,
+    durations: [8, 10, 12].map((minutes) => minutes * MINUTE),
+    history: {},
+  };
+  const missed = { predictions: [{ low: 10, high: 20, actual: 25 }] };
+  const plain = estimate(now);
+  assert.deepEqual(estimate({ ...now, record: [missed, missed] }), plain);
+  const wide = estimate({ ...now, record: [missed, missed, missed] });
+  assert.equal(
+    Math.round(wide.high - wide.low),
+    Math.round(2 * (plain.high - plain.low)),
+  );
+  assert.equal(
+    Math.round(wide.high + wide.low),
+    Math.round(plain.high + plain.low),
+  );
+  assert.deepEqual(wide.computed, plain.computed);
+});
+
+test('the widening is learned from the range before it was widened', () => {
+  const shown = {
+    predictions: [
+      { low: 0, high: 30, computed: { low: 10, high: 20 }, actual: 25 },
+    ],
+  };
+  const held = { predictions: [{ low: 10, high: 20, actual: 15 }] };
+  assert.equal(stretch([shown, shown, shown]), 2);
+  assert.equal(stretch([held, held, held]), 1);
+  assert.equal(stretch([shown, held, held, held, held]), 1);
+});
+
+test('a plan run after three missed plans shows the wider range and keeps the first one', () => {
+  const { data, hook, tool, plan, state } = session();
+  const missed = { predictions: [{ low: 10, high: 20, actual: 25 }] };
+  writeFileSync(
+    join(data, 'accuracy.jsonl'),
+    [missed, missed, missed].map((line) => `${JSON.stringify(line)}\n`).join(''),
+  );
+  hook('SessionStart', { source: 'startup' });
+  mkdirSync(dirname(plan));
+  const save = (done) => {
+    const lines = [0, 1, 2, 3, 4].map(
+      (step) => `- [${step < done ? 'x' : ' '}] step ${step}`,
+    );
+    writeFileSync(plan, `${lines.join('\n')}\n`);
+    tool('Write', { file_path: plan }, {});
+  };
+  [0, 1, 2, 3, 4].forEach(save);
+  const [{ high, computed }] = state().predictions;
+  const middle = (computed.low + computed.high) / 2;
+  assert.equal(Math.round(high - middle), Math.round(2 * (computed.high - middle)));
+  assert.equal(state().high, state().predictions.at(-1).high);
+  save(5);
+  const scored = readFileSync(join(data, 'accuracy.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.equal(scored.length, 4);
+  assert.ok(scored.at(-1).predictions.every(({ computed: first }) => first.high > 0));
 });
 
 test('setup keeps an existing status line and can run twice', () => {

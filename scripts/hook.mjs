@@ -34,6 +34,17 @@ const read = (path, fallback) => {
   }
 };
 
+const lines = (path) => {
+  try {
+    return readFileSync(path, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+};
+
 const write = (path, value) => writeFileSync(path, JSON.stringify(value));
 
 const worked = (state, now) =>
@@ -68,13 +79,18 @@ const counted = (state, tasks, now) => {
     };
     write(paths.history, history);
   }
-  const { low, high, typical } = estimate({ ...next, history }) ?? {};
+  const record = lines(paths.accuracy);
+  const { low, high, typical, computed } =
+    estimate({ ...next, history, record }) ?? {};
   const work = worked(state, now);
   const earlier = state.predictions ?? [];
   const moved = tasks.done !== state.done || tasks.total !== state.total;
   const predictions =
     moved && high !== undefined
-      ? [...earlier, { at: work, done: next.done, total: next.total, low, high }]
+      ? [
+          ...earlier,
+          { at: work, done: next.done, total: next.total, low, high, computed },
+        ]
       : earlier;
   if (finished && predictions.length > 0) {
     const scored = predictions.map((prediction) => ({
