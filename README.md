@@ -84,3 +84,5 @@ node --test test/session.test.mjs
 claude plugin validate .
 claude --plugin-dir .
 ```
+
+A version is released by merging a pull request. Every push to `main` runs the tests, then [Release Please](https://github.com/googleapis/release-please) opens or updates a pull request that sets the next version in `plugin.json` and adds the `feat` and `fix` commits since the last one to `CHANGELOG.md`. Merging it tags the version and publishes it on GitHub.
