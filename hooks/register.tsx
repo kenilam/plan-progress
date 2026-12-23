@@ -263,7 +263,7 @@ export const register: Register = on => {
           </Button>
         ))}
         <Text dimColor>
-          up and down move · enter opens the task in its file · esc returns
+          ↑ ↓ move · ↵ opens the task in its file · ⎋ returns
         </Text>
       </Box>
     )
